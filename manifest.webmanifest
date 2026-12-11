@@ -1,7 +1,7 @@
 {
-  "name": "089 Chat · Team",
+  "name": "089 Chat",
   "short_name": "089 Chat",
-  "description": "Pannello comandi del team 089 Informatica",
+  "description": "089 Chat di 089 Informatica",
   "lang": "it",
   "start_url": "./",
   "scope": "./",

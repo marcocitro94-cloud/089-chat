@@ -11,7 +11,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="089 Chat">
-<title>089 Chat · Team</title>
+<title>089 Chat · 089 Informatica</title>
 <style>
 :root{
   --green:#00a884;--green-dk:#008069;--green-tx:#027a62;--badge:#25d366;
@@ -245,6 +245,31 @@ kbd{font:inherit;font-size:12px;background:var(--bar);border:1px solid var(--chi
 #toast{position:fixed;bottom:84px;left:50%;transform:translate(-50%,10px);background:#111b21;color:#fff;padding:10px 18px;border-radius:8px;font-size:14px;opacity:0;transition:.25s cubic-bezier(.2,.9,.25,1);pointer-events:none;z-index:40;box-shadow:0 6px 20px rgba(0,0,0,.2);display:flex;gap:10px;align-items:center;max-width:90vw}
 #toast.on{opacity:1;transform:translate(-50%,0)}
 #toast svg{color:#25d366}
+/* Blocco con PIN */
+#lock{position:fixed;inset:0;z-index:100;background:linear-gradient(180deg,#008069 0,#008069 34%,var(--bar) 34%);display:flex;align-items:center;justify-content:center;padding:24px;padding-top:max(24px,env(safe-area-inset-top))}
+[data-theme=dark] #lock{background:linear-gradient(180deg,#0a332c 0,#0a332c 34%,var(--bg) 34%)}
+#lock .card{background:var(--panel);border-radius:16px;box-shadow:0 10px 40px rgba(11,20,26,.18);padding:34px 28px 26px;width:min(360px,100%);text-align:center}
+#lock .lg{width:84px;height:84px;border-radius:50%;overflow:hidden;margin:0 auto 16px;box-shadow:0 4px 14px rgba(11,20,26,.15)}
+#lock .lg img{width:100%;height:100%}
+#lock h1{font-size:26px;font-weight:600;letter-spacing:-.02em}
+#lock .by{font-size:13px;color:var(--mute);margin-top:2px}
+#lock p{font-size:14.5px;color:var(--sub);margin:18px 0 14px;line-height:1.45}
+.pdots{display:flex;gap:16px;justify-content:center;margin-bottom:6px}
+.pdots i{width:14px;height:14px;border-radius:50%;border:2px solid var(--green);transition:background .12s}
+.pdots i.on{background:var(--green)}
+.pdots.err{animation:shake .4s}
+.pdots.err i{border-color:#c9002f}
+@keyframes shake{20%,60%{transform:translateX(-8px)}40%,80%{transform:translateX(8px)}}
+#lerr{min-height:20px;font-size:13px;color:#c9002f;margin-bottom:8px}
+.pad{display:grid;grid-template-columns:repeat(3,72px);gap:12px;justify-content:center}
+.pad button{height:62px;border-radius:50%;font-size:24px;background:var(--bar);transition:background .12s,transform .08s}
+.pad button:hover{background:var(--sel)}
+.pad button:active{transform:scale(.94)}
+.pad button.nb{background:none;font-size:14px;color:var(--mute)}
+.lockfoot{font-size:12px;color:var(--mute);margin-top:18px}
+.sh .brand{flex:1;margin-left:8px;min-width:0}
+.sh .brand h1{margin:0;line-height:1.15}
+.sh .brand small{display:block;font-size:12px;color:var(--mute);line-height:1.2}
 /* Funzioni in più */
 .ib{position:relative}
 .hbadge{position:absolute;top:3px;right:1px;min-width:17px;height:17px;border-radius:9px;background:var(--badge);color:#fff;font-size:10.5px;font-weight:600;display:grid;place-items:center;padding:0 4px;pointer-events:none}
@@ -345,7 +370,7 @@ kbd{font:inherit;font-size:12px;background:var(--bar);border:1px solid var(--chi
 <aside id="side">
   <header class="sh">
     <button class="av" id="meBtn" style="width:40px;height:40px" aria-label="Il tuo profilo"></button>
-    <h1>089 Chat</h1>
+    <div class="brand"><h1>089 Chat</h1><small>089 Informatica</small></div>
     <button class="ib" id="workBtn" aria-label="Lavori e promemoria" aria-pressed="false" title="Lavori e promemoria"><svg width="22" height="22"><use href="#i-work"/></svg><span class="hbadge" id="workN" hidden></span></button>
     <button class="ib" id="starBtn" aria-label="Messaggi importanti" aria-pressed="false" title="Messaggi importanti"><svg width="22" height="22"><use href="#i-star"/></svg></button>
     <button class="ib" id="gear" aria-label="Impostazioni" aria-expanded="false" title="Impostazioni"><svg width="22" height="22"><use href="#i-gear"/></svg></button>
@@ -384,7 +409,7 @@ kbd{font:inherit;font-size:12px;background:var(--bar);border:1px solid var(--chi
         <button class="nav" data-go="tastiera"><svg width="22" height="22"><use href="#i-kbd"/></svg><div class="t"><b>Scorciatoie da tastiera</b><small>Azioni rapide</small></div></button>
         <button class="nav" data-go="dati"><svg width="22" height="22"><use href="#i-db"/></svg><div class="t"><b>Archiviazione e dati</b><small>Esporta, svuota, ripristina</small></div></button>
         <button class="nav" data-go="aiuto"><svg width="22" height="22"><use href="#i-help"/></svg><div class="t"><b>Assistenza</b><small>Come funziona 089 Chat</small></div></button>
-        <p class="ver">089 Chat · pannello comandi del team</p>
+        <p class="ver">089 Chat · un prodotto 089 Informatica</p><p class="ver" style="padding-top:6px"><button class="btn" id="lockNow">Blocca l'app</button></p>
       </div>
 
       <div class="page" data-p="profilo">
@@ -479,7 +504,7 @@ kbd{font:inherit;font-size:12px;background:var(--bar);border:1px solid var(--chi
   </header>
   <div id="pnote" hidden role="button" tabindex="0" aria-label="Nota fissata, apri per modificare"><svg width="18" height="18"><use href="#i-note"/></svg><span id="pnoteT"></span></div>
   <div id="csearch" hidden><input id="csq" placeholder="Cerca nella chat" aria-label="Cerca nella chat"><span id="csn"></span><button class="ib" id="csClose" aria-label="Chiudi ricerca"><svg width="20" height="20"><use href="#i-x"/></svg></button></div>
-  <div id="msgs"><div id="empty"><div class="lg"><img src="data:image/jpeg;base64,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" alt=""></div><h2>089 Chat</h2><p>Scrivi a un componente del team: il messaggio viene copiato già pronto. Incollalo nella chat di Claude e lui chiama la persona giusta.</p><p>Niente viene inviato da questa pagina.</p></div></div>
+  <div id="msgs"><div id="empty"><div class="lg"><img src="data:image/jpeg;base64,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" alt=""></div><h2>089 Chat</h2><p style="margin:-6px 0 14px;font-size:13px">di 089 Informatica</p><p>Scrivi a un componente del team: il messaggio viene copiato già pronto. Incollalo nella chat di Claude e lui chiama la persona giusta.</p><p>Niente viene inviato da questa pagina.</p></div></div>
   <div class="chips" id="chips" style="display:none"></div>
   <div id="replyb" hidden><div class="qt" id="replyq"></div><button class="ib" id="replyX" aria-label="Annulla risposta"><svg width="20" height="20"><use href="#i-x"/></svg></button></div>
   <form id="bar" hidden>
@@ -496,6 +521,22 @@ kbd{font:inherit;font-size:12px;background:var(--bar);border:1px solid var(--chi
     <div class="ibody" id="infoB"></div>
   </aside>
 </main>
+</div>
+<div id="lock" hidden role="dialog" aria-modal="true" aria-label="Inserisci il PIN">
+  <div class="card">
+    <div class="lg"><img id="lockLogo" alt="089 Informatica"></div>
+    <h1>089 Chat</h1><div class="by">di 089 Informatica</div>
+    <p>Primo accesso da questo dispositivo.<br>Inserisci il PIN per entrare.</p>
+    <div class="pdots" id="pdots"><i></i><i></i><i></i><i></i></div>
+    <div id="lerr" role="alert"></div>
+    <div class="pad" id="pad">
+      <button data-k="1">1</button><button data-k="2">2</button><button data-k="3">3</button>
+      <button data-k="4">4</button><button data-k="5">5</button><button data-k="6">6</button>
+      <button data-k="7">7</button><button data-k="8">8</button><button data-k="9">9</button>
+      <span></span><button data-k="0">0</button><button class="nb" data-k="del" aria-label="Cancella">Cancella</button>
+    </div>
+    <div class="lockfoot">089 Informatica · Salerno</div>
+  </div>
 </div>
 <div id="toast" role="status" aria-live="polite"></div>
 
@@ -675,7 +716,7 @@ function list(){
   if(!rows.length&&!hits.length)html+=`<p class="emptyl">${f?`Nessun risultato per "${esc(f)}"`:filter==="unread"?"Nessuna chat da leggere":filter==="fav"?"Nessun preferito.<br>Aggiungi una chat dalla sua freccia o dalle sue info.":"Nessuna chat"}</p>`;
   $("#list").innerHTML=html;
   const totalUn=T.filter(x=>meta(x.id).unread>0&&!meta(x.id).mute).reduce((s,x)=>s+meta(x.id).unread,0);
-  document.title=(totalUn?`(${totalUn}) `:"")+"089 Chat · Team";
+  document.title=(totalUn?`(${totalUn}) `:"")+"089 Chat · 089 Informatica";
   if($("#archD").classList.contains("on"))archList();
   const wn=openWork().length;$("#workN").hidden=!wn;$("#workN").textContent=wn;
   if($("#workD").classList.contains("on"))workList();
@@ -1110,6 +1151,25 @@ if("serviceWorker" in navigator&&location.protocol!=="file:"){
 }
 {const h=new URLSearchParams(location.hash.slice(1));const c=h.get("chat");if(c&&byId(c)){open(c,h.get("msg")||undefined);history.replaceState(null,"",location.pathname)}}
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)checkRem()});
+
+/* ---------- PIN al primo accesso da ogni dispositivo ---------- */
+const PIN_HASH="435bacd3ba7e97403651f042cf2f3cfeaa189c0f7ed4389f5ba21e912c09ba9b";
+async function sha(t){if(!crypto.subtle)return t;const b=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(t));return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,"0")).join("")}
+let pin="";
+function showLock(){$("#lockLogo").src=$("#empty img")?.src||"icon-192.png";$("#lock").hidden=false;pin="";drawPin();setTimeout(()=>$("#pad button").focus(),50)}
+function drawPin(){$$("#pdots i").forEach((d,i)=>d.classList.toggle("on",i<pin.length))}
+async function key(k){
+  if(k==="del"){pin=pin.slice(0,-1);drawPin();return}
+  if(pin.length>=4)return;pin+=k;drawPin();$("#lerr").textContent="";
+  if(pin.length===4){
+    if(await sha("089chat:"+pin)===PIN_HASH){localStorage.setItem("089unlock",PIN_HASH);setTimeout(()=>{$("#lock").hidden=true;toast("Benvenuto in 089 Chat")},150)}
+    else{const d=$("#pdots");d.classList.add("err");$("#lerr").textContent="PIN sbagliato, riprova";setTimeout(()=>{d.classList.remove("err");pin="";drawPin()},450)}
+  }
+}
+$("#pad").onclick=e=>{const b=e.target.closest("[data-k]");if(b)key(b.dataset.k)};
+document.addEventListener("keydown",e=>{if($("#lock").hidden)return;if(/^[0-9]$/.test(e.key)){e.preventDefault();key(e.key)}else if(e.key==="Backspace"){e.preventDefault();key("del")}else if(e.key==="Escape")e.stopImmediatePropagation()},true);
+$("#lockNow").onclick=()=>{localStorage.setItem("089unlock","");closeDrawers();showLock()};
+if(localStorage.getItem("089unlock")!==PIN_HASH)showLock();
 </script>
 </body>
 </html>
