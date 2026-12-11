@@ -839,7 +839,7 @@ async function aiReply(c){
   const hist=(H[c.id]||[]).slice(-16).map(m=>({role:m.me?"user":"assistant",text:(c.group&&!m.me&&m.from?m.from+": ":"")+m.t}));
   let text=null,err=null;
   try{const ctl=new AbortController(),to=setTimeout(()=>ctl.abort(),45000);
-    const res=await fetch(S.aiUrl,{method:"POST",signal:ctl.signal,headers:{"Content-Type":"application/json","X-089-Key":localStorage.getItem("089tok")},body:JSON.stringify({system:sysPrompt(c),messages:hist})});
+    const res=await fetch(S.aiUrl,{method:"POST",signal:ctl.signal,headers:{"Content-Type":"application/json","X-089-Key":localStorage.getItem("089tok")},body:JSON.stringify({system:sysPrompt(c),who:c.id,messages:hist})});
     clearTimeout(to);const j=await res.json().catch(()=>({}));
     if(!res.ok||!j.text)err=j.error||("errore "+res.status);else text=j.text}
   catch(e){err=e.name==="AbortError"?"il servizio IA ci mette troppo":"centralino non raggiungibile"}

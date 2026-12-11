@@ -1,5 +1,5 @@
 // 089 Chat: funziona anche offline e apre la chat giusta quando tocchi una notifica
-const CACHE = "089chat-v5";
+const CACHE = "089chat-v6";
 const FILES = ["./", "./index.html", "./manifest.webmanifest", "./icon-180.png", "./icon-192.png", "./icon-512.png"];
 
 self.addEventListener("install", e => {
