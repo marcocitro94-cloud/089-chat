@@ -277,6 +277,7 @@ kbd{font:inherit;font-size:12px;background:var(--bar);border:1px solid var(--chi
 .ib{position:relative}
 .hbadge{position:absolute;top:3px;right:1px;min-width:17px;height:17px;border-radius:9px;background:var(--badge);color:#fff;font-size:10.5px;font-weight:600;display:grid;place-items:center;padding:0 4px;pointer-events:none}
 .pill{display:inline-block;font-size:11px;padding:1px 7px;border-radius:9px;margin-right:6px;font-weight:500;vertical-align:1px;white-space:nowrap}
+.prop{display:flex;gap:8px;margin:8px 0 2px}.prop button{flex:1;border:0;border-radius:8px;padding:8px 10px;font:inherit;font-size:14px;font-weight:500;cursor:pointer;background:#00a884;color:#fff}.prop button.no{background:rgba(127,127,127,.18);color:inherit}
 .pill.todo{background:#fff3bf;color:#6b5000}.pill.doing{background:#d0ebff;color:#174f85}.pill.done{background:#c9f2d1;color:#1a5e2b}
 [data-theme=dark] .pill.todo{background:#4a3c0a;color:#ffe08a}[data-theme=dark] .pill.doing{background:#123a5c;color:#a5d8ff}[data-theme=dark] .pill.done{background:#163f24;color:#b2f2bb}
 .b .rem{display:inline-flex;gap:3px;align-items:center;color:var(--green-tx)}
@@ -450,6 +451,7 @@ kbd{font:inherit;font-size:12px;background:var(--bar);border:1px solid var(--chi
           <div class="row"><div class="t"><b>I componenti rispondono con l'IA</b><small>Ognuno col suo ruolo e il suo carattere, tramite il tuo hosting. Spento: risposta di conferma automatica.</small></div><label class="sw"><input type="checkbox" data-s="ai"><i></i></label></div>
           <div class="field"><label for="aiUrl">Indirizzo del centralino</label><input id="aiUrl" inputmode="url" autocomplete="off" spellcheck="false"><small id="aiState">Non provato</small></div>
           <div class="row" style="min-height:0;padding-top:0"><div class="t"></div><button class="btn" id="aiTest" type="button">Prova collegamento</button></div>
+          <div class="field"><label for="ordKey">Chiave dei lavori veri</label><input id="ordKey" type="password" autocomplete="off" spellcheck="false" placeholder="Incollala una volta per dispositivo"><small id="ordState">Con la chiave, il team ti chiede conferma e poi fa il lavoro su Claude, sul Mac</small></div>
         </div>
         <div class="grp"><h3>Comandi per Claude</h3>
           <div class="row"><div class="t"><b>Copia il comando quando invii</b><small>Pronto da incollare nella chat di Claude</small></div><label class="sw"><input type="checkbox" data-s="copy"><i></i></label></div>
@@ -791,7 +793,7 @@ function bubble(x,first,anim,q){
   const fc=x.claude?`<span class="fromc">${ico("spark",14)}Risposta da Claude</span>`:"";
   const pill=x.st?`<span class="pill ${x.st}">${ST[x.st]}</span>`:"";
   const rem=x.rem?`<span class="rem" title="Promemoria">${ico("clock",12)}${remLabel(x.rem)}</span> `:"";
-  return `<div class="b ${x.me?"m":"t"}${first?" first":""}${anim?" new":""}${q?" hit":""}${x.rx?" has-rx":""}" ${x.id?`data-id="${x.id}"`:""}>${mb}${who}${fc}${qt}<span class="tx">${q?hilite(x.t,q):esc(x.t)}</span><span class="mt">${pill}${rem}${x.star?`<span class="st">${ico("starf",12)}</span>`:""}${x.d?hm(x.d):""}${x.me?tick():""}</span>${rx}</div>`;
+  return `<div class="b ${x.me?"m":"t"}${first?" first":""}${anim?" new":""}${q?" hit":""}${x.rx?" has-rx":""}" ${x.id?`data-id="${x.id}"`:""}>${mb}${who}${fc}${qt}<span class="tx">${q?hilite(x.t,q):esc(x.t)}</span>${x.prop&&!x.prop.done?`<span class="prop"><button data-act="ok" type="button">Sì, parti</button><button data-act="no" class="no" type="button">No</button></span>`:""}<span class="mt">${pill}${rem}${x.star?`<span class="st">${ico("starf",12)}</span>`:""}${x.d?hm(x.d):""}${x.me?tick():""}</span>${rx}</div>`;
 }
 const findMsg=id=>(H[cur.id]||[]).find(x=>x.id===id);
 async function copy(t,msg){
@@ -818,9 +820,12 @@ async function showNote(title,body,data={},force){
 function push(c,msg){(H[c.id]=H[c.id]||[]).push({id:uid(),d:Date.now(),...msg});saveH()}
 function send(text,target){
   const c=target||cur;const v=(text??$("#in").value).trim();if(!c||!v)return;
+  const pp=!target&&openProp(c);
+  if(pp&&/^(s[iìí]|ok|okay|vai|parti|confermo|procedi|certo|fallo)\b/i.test(v)){answerProp(c,pp,true,v);$("#in").value="";meta(c.id).draft="";saveC();grow();cancelReply();return}
+  if(pp&&/^no\b/i.test(v)){pp.prop.done="no";saveH()}
   const t=c.cmd(v);const rep=!target&&replyTo?{...replyTo}:null;
   const full=rep?t+`\n(in risposta a ${rep.who}: "${rep.t.slice(0,160)}")`:t;
-  push(c,{t,cmd:full,me:true,reply:rep,st:S.work?"todo":null});
+  push(c,{t:v,cmd:full,me:true,reply:rep,st:S.work?"todo":null});
   if(S.copy)copy(full,target?"Inoltrato a "+c.first+": comando copiato":undefined);else if(target)toast("Inoltrato a "+c.first);
   if(S.openClaude)openInClaude(full);
   if(S.sound)beep();
@@ -844,8 +849,8 @@ async function aiReply(c){
   const hist=(H[c.id]||[]).slice(-16).map(m=>({role:m.me?"user":"assistant",text:(c.group&&!m.me&&m.from?m.from+": ":"")+m.t}));
   let text=null,err=null;
   try{const ctl=new AbortController(),to=setTimeout(()=>ctl.abort(),45000);
-    const res=await fetch(S.aiUrl,{method:"POST",signal:ctl.signal,headers:{"Content-Type":"application/json","X-089-Key":localStorage.getItem("089tok")},body:JSON.stringify({system:sysPrompt(c),who:c.id,messages:hist})});
-    clearTimeout(to);const j=await res.json().catch(()=>({}));
+    const res=await fetch(S.aiUrl,{method:"POST",signal:ctl.signal,headers:apiHead(),body:JSON.stringify({system:sysPrompt(c),who:c.id,messages:hist})});
+    clearTimeout(to);var j=await res.json().catch(()=>({}));
     if(!res.ok||!j.text)err=j.error||("errore "+res.status);else text=j.text}
   catch(e){err=e.name==="AbortError"?"il servizio IA ci mette troppo":"centralino non raggiungibile"}
   TYP[c.id]=false;
@@ -858,11 +863,52 @@ async function aiReply(c){
       else if(out.length&&line.trim())out[out.length-1].t+="\n"+line.trim();
       else if(line.trim())out.push({t:line.trim(),from:"Claude",col:COL.claude})});
   }else out.push({t:text});
+  /* il componente ha riconosciuto un lavoro: chiede conferma prima di partire su Claude */
+  const lav=j&&j.lavoro,ask=lav&&(H[c.id]||[]).filter(m=>m.me).pop();
+  if(ask&&out.length){let o=out[0];if(c.group){const x=byId(lav.who);o=out.find(y=>x&&y.from===x.first)||o}
+    o.prop={who:lav.who,ask:ask.id}}
   out.forEach(o=>push(c,{...o,me:false,ai:true}));
   if(cur!==c||document.hidden){const m=meta(c.id);m.unread=Math.max(0,m.unread)+out.length;saveC()}
   notify(c,out.map(o=>(o.from?o.from+": ":"")+o.t).join("\n").slice(0,160));
   if(cur===c){status();draw(true)}list();
 }
+/* ---------- Lavori veri su Claude (Mac di Marco) ---------- */
+const apiHead=()=>{const h={"Content-Type":"application/json","X-089-Key":localStorage.getItem("089tok")};const k=localStorage.getItem("089ord");if(k)h["X-089-Ordini"]=k;return h};
+const openProp=c=>{const a=H[c.id]||[];const m=a[a.length-1];return m&&m.prop&&!m.prop.done?m:null};
+let attesa=load("089attesa",[]);const saveA=()=>localStorage.setItem("089attesa",JSON.stringify(attesa));
+function sayAs(c,who,t,extra={}){const x=byId(who);push(c,{t,me:false,...(c.group&&x&&!x.group?{from:x.first,col:COL[x.id]}:{}),...extra})}
+async function answerProp(c,m,ok,label){
+  m.prop.done=ok?"ok":"no";push(c,{t:label,me:true});
+  if(!ok){sayAs(c,m.prop.who,"Va bene, lascio stare.");if(cur===c)draw(true);list();return}
+  const ask=(H[c.id]||[]).find(x=>x.id===m.prop.ask);
+  if(!ask){m.prop.done=null;saveH();toast("Non trovo la richiesta originale");return}
+  if(cur===c)draw(true);
+  try{const res=await fetch(S.aiUrl,{method:"POST",headers:apiHead(),body:JSON.stringify({azione:"ordina",id:ask.id,who:m.prop.who,testo:(ask.cmd||ask.t)+"\n\n(Proposta del componente in chat: "+m.t+")"})});
+    const j=await res.json().catch(()=>({}));if(!res.ok||!j.ok)throw new Error(j.error||("errore "+res.status));
+    ask.st="doing";attesa.push({id:ask.id,chat:c.id});saveA();
+    sayAs(c,m.prop.who,"Perfetto, parto. Ti scrivo qui quando ho finito.");
+  }catch(e){m.prop.done=null;saveH();toast("Lavoro non partito: "+e.message)}
+  if(cur===c)draw(true);list();
+}
+let esitiBusy=false;
+async function checkEsiti(){
+  if(esitiBusy||!attesa.length||!localStorage.getItem("089ord")||!S.aiUrl)return;esitiBusy=true;
+  try{const res=await fetch(S.aiUrl,{method:"POST",headers:apiHead(),body:JSON.stringify({azione:"esiti",ids:attesa.map(a=>a.id)})});
+    const j=await res.json().catch(()=>({}));
+    (j.ordini||[]).forEach(o=>{if(o.stato!=="fatto"&&o.stato!=="errore")return;
+      const a=attesa.find(x=>x.id===o.id);const c=a&&byId(a.chat);attesa=attesa.filter(x=>x.id!==o.id);if(!c)return;
+      const t=o.stato==="fatto"?(o.esito||"Fatto."):"Non sono riuscito a finire il lavoro: "+(o.esito||"errore sul Mac");
+      sayAs(c,o.who,t,{claude:true});
+      const ask=(H[c.id]||[]).find(x=>x.id===o.id);if(ask)ask.st=o.stato==="fatto"?"done":"todo";saveH();
+      if(cur!==c||document.hidden){const m=meta(c.id);m.unread=Math.max(0,m.unread)+1;saveC()}
+      notify(c,t.slice(0,160));if(cur===c)draw(true);list()});
+    saveA();
+  }catch(e){}
+  esitiBusy=false;
+}
+setInterval(()=>{if(!document.hidden)checkEsiti()},30000);
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)checkEsiti()});
+setTimeout(checkEsiti,1500);
 function cannedReply(c){
   clearTimeout(TT[c.id]);
   TT[c.id]=setTimeout(()=>{
@@ -1117,6 +1163,8 @@ $("#export").onclick=()=>{
   const a=document.createElement("a"),u=URL.createObjectURL(new Blob([out],{type:"text/plain"}));a.href=u;a.download="089-chat-"+new Date().toISOString().slice(0,10)+".txt";a.click();setTimeout(()=>URL.revokeObjectURL(u),1000);toast("File esportato")};
 $("#wipe").onclick=()=>{if(!Object.values(H).some(a=>a.length)){toast("Le chat sono già vuote");return}
   if(confirm("Svuotare tutte le chat? Tutti i messaggi salvati in questo browser, anche quelli importanti, verranno cancellati e non si possono recuperare.")){H={};saveH();T.forEach(x=>meta(x.id).unread=0);saveC();list();if(cur)draw();go("dati");toast("Chat svuotate")}};
+$("#ordKey").value=localStorage.getItem("089ord")||"";
+$("#ordKey").addEventListener("change",e=>{const v=e.target.value.trim();if(v)localStorage.setItem("089ord",v);else localStorage.removeItem("089ord");$("#ordState").textContent=v?"Chiave salvata su questo dispositivo":"Chiave tolta: niente lavori veri"});
 $("#aiUrl").addEventListener("change",e=>{S.aiUrl=e.target.value.trim();saveS();$("#aiState").textContent="Non provato"});
 $("#aiTest").onclick=async()=>{const st=$("#aiState");st.textContent="Provo…";
   if(!localStorage.getItem("089tok")){st.textContent="Manca il PIN: blocca e sblocca l'app";return}
@@ -1181,6 +1229,7 @@ $("#pnote").onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();$(
 $("#in").onkeydown=e=>{if(e.key==="Enter"&&!e.shiftKey&&S.enter&&!e.isComposing){e.preventDefault();send()}};
 $("#msgs").addEventListener("click",e=>{
   const mb=e.target.closest(".mb");if(mb){e.stopPropagation();if(mb.getAttribute("aria-expanded")==="true"){closeMenu();return}msgMenu(mb,mb.closest(".b").dataset.id);return}
+  const pb=e.target.closest(".prop button");if(pb){const m=findMsg(pb.closest(".b").dataset.id);if(m)answerProp(cur,m,pb.dataset.act==="ok",pb.textContent);return}
   const rx=e.target.closest("[data-act=unreact]");if(rx){const m=findMsg(rx.closest(".b").dataset.id);if(m){m.rx=null;saveH();draw()}}
 });
 $("#msgs").addEventListener("dblclick",e=>{const b=e.target.closest(".b[data-id]");if(!b||e.target.closest("button"))return;const m=findMsg(b.dataset.id);if(m){window.getSelection()?.removeAllRanges();m.rx=m.rx==="👍"?null:"👍";saveH();draw()}});
