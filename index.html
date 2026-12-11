@@ -475,6 +475,11 @@ kbd{font:inherit;font-size:12px;background:var(--bar);border:1px solid var(--chi
           <div class="row"><div class="t"><b>Notifiche del computer</b><small id="permTx"></small></div><label class="sw"><input type="checkbox" data-s="desktop"><i></i></label></div>
           <div class="row"><div class="t"><b>Invia notifica di prova</b></div><button class="btn" id="testN">Invia</button></div>
         </div>
+        <div class="grp"><h3>Il team ti scrive</h3>
+          <div class="row"><div class="t"><b>Messaggi dal team</b><small>Buongiorno, aggiornamenti sul lavoro, saluti di fine giornata e domande quando a qualcuno serve un'informazione. Dal lunedì al sabato.</small></div><label class="sw"><input type="checkbox" data-s="teamMsg"><i></i></label></div>
+          <div class="row"><div class="t"><b>Anche ad app chiusa</b><small id="pushTx">Non attive su questo dispositivo</small></div><button class="btn" id="pushBtn">Attiva</button></div>
+          <div class="row"><div class="t"><b>Prova dal centralino</b><small>Arriva come un messaggio vero del team</small></div><button class="btn" id="pushTest">Invia</button></div>
+        </div>
       </div>
 
       <div class="page" data-p="tastiera"><div class="keys" id="keys"></div></div>
@@ -653,13 +658,13 @@ const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",
 const ico=(id,s=20)=>`<svg width="${s}" height="${s}"><use href="#i-${id}"/></svg>`;
 const DEF={theme:"light",wall:"doodle",fs:15,enter:true,copy:true,reply:true,chips:true,spell:true,emoji:true,receipts:true,ephDef:"0",
   nMsg:true,nGroup:true,preview:true,sound:false,desktop:false,name:"Marco Citro",about:"089 Informatica · Salerno",role:"Titolare",
-  openClaude:false,work:true,clients:[],ai:true,aiUrl:"https://pocketwork.it/089chat-api/api.php"};
+  openClaude:false,work:true,clients:[],ai:true,teamMsg:true,push:false,aiUrl:"https://pocketwork.it/089chat-api/api.php"};
 const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))||d}catch(e){return d}};
 let S={...DEF,...load("089set",{})};
 let H=load("089chat",{}),C=load("089meta",{});
 let cur=null,replyTo=null,filter="all",csQuery="";
 const TT={},TYP={};
-const saveH=()=>localStorage.setItem("089chat",JSON.stringify(H));
+const saveH=()=>{localStorage.setItem("089chat",JSON.stringify(H));syncCtx()};
 const saveS=()=>localStorage.setItem("089set",JSON.stringify(S));
 const saveC=()=>localStorage.setItem("089meta",JSON.stringify(C));
 const meta=id=>{const m=C[id]||(C[id]={pin:false,mute:false,arch:false,fav:false,unread:0,eph:+S.ephDef});m.myq=m.myq||[];m.note=m.note||"";m.draft=m.draft||"";return m};
@@ -1093,7 +1098,7 @@ $("#fs").oninput=e=>{S.fs=+e.target.value;saveS();applySettings()};
 $$("[data-s]").forEach(i=>i.onchange=async()=>{const k=i.dataset.s;
   if(k==="desktop"&&i.checked){if(!("Notification" in window)){i.checked=false;toast(IOS?"Su iPhone: prima aggiungi l'app alla schermata Home":"Questo browser non supporta le notifiche");return}
     const p=await Notification.requestPermission();if(p!=="granted"){i.checked=false;S.desktop=false;saveS();applySettings();toast("Permesso per le notifiche non concesso");return}}
-  S[k]=i.checked;saveS();applySettings();if(cur&&k==="receipts")draw();if(k==="receipts")list()});
+  S[k]=i.checked;saveS();applySettings();if(k==="teamMsg"||k==="preview")sendCtx();if(cur&&k==="receipts")draw();if(k==="receipts")list()});
 ["name","about","role"].forEach(k=>$("#p-"+k).addEventListener("change",e=>{const v=e.target.value.trim();if(!v&&k==="name"){e.target.value=S.name;toast("Il nome non può essere vuoto");return}S[k]=v;saveS();applySettings();toast("Profilo aggiornato")}));
 $("#testN").onclick=async()=>{
   if(S.sound)beep();
@@ -1230,10 +1235,79 @@ checkRem();setInterval(checkRem,20000);
 /* App installabile */
 if("serviceWorker" in navigator&&location.protocol!=="file:"){
   navigator.serviceWorker.register("sw.js").then(r=>swReg=r).catch(()=>{});
-  navigator.serviceWorker.addEventListener("message",e=>{if(e.data?.open&&byId(e.data.open))open(e.data.open,e.data.msg)});
+  navigator.serviceWorker.addEventListener("message",e=>{if(e.data?.inbox)fetchInbox();if(e.data?.open&&byId(e.data.open))open(e.data.open,e.data.msg)});
 }
 {const h=new URLSearchParams(location.hash.slice(1));const c=h.get("chat");if(c&&byId(c)){open(c,h.get("msg")||undefined);history.replaceState(null,"",location.pathname)}}
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)checkRem()});
+
+/* ---------- Il team ti scrive per primo: posta in arrivo dal centralino ---------- */
+var ctxT=null,inboxBusy=false;
+const api=(a,q="")=>S.aiUrl+(S.aiUrl.includes("?")?"&":"?")+"a="+a+q;
+const apiH=()=>({"Content-Type":"application/json","X-089-Key":localStorage.getItem("089tok")||""});
+const canSrv=()=>!!(S.aiUrl&&localStorage.getItem("089tok")&&location.protocol!=="file:");
+async function fetchInbox(){
+  if(!canSrv()||inboxBusy)return;inboxBusy=true;
+  try{const last=+localStorage.getItem("089inbox")||0;
+    const r=await fetch(api("arrivo","&after="+last),{headers:apiH()});const j=await r.json();
+    if(!r.ok||!Array.isArray(j.items))return;
+    const arrivati=[];
+    j.items.forEach(it=>{const c=byId(it.chat);if(!c||(H[c.id]||[]).some(m=>m.srv===it.id))return;
+      const x=it.from?T.find(y=>y.first===it.from):null;
+      const msg={t:it.t,me:false,ai:true,srv:it.id,d:it.d||Date.now()};
+      if(it.from){msg.from=it.from;msg.col=x?COL[x.id]:COL.claude}
+      (H[c.id]=H[c.id]||[]).push({id:uid(),...msg});
+      if(cur!==c||document.hidden){const m=meta(c.id);m.unread=Math.max(0,m.unread)+1}
+      arrivati.push([c,(it.from?it.from+": ":"")+it.t])});
+    localStorage.setItem("089inbox",String(Math.max(last,j.last||0)));
+    if(arrivati.length){saveH();saveC();
+      if(cur&&arrivati.some(([c])=>c===cur))draw(true);list();
+      if(S.sound&&!document.hidden)beep();
+      if(!S.push)arrivati.forEach(([c,t])=>notify(c,t.slice(0,160)))}
+    if(S.push)pushCfg();
+  }catch(e){}finally{inboxBusy=false}
+}
+function syncCtx(){clearTimeout(ctxT);ctxT=setTimeout(sendCtx,4000)}
+async function sendCtx(){
+  if(!canSrv())return;
+  const membri={};
+  T.forEach(c=>{const a=(H[c.id]||[]).filter(m=>m.t);
+    membri[c.id]={n:c.n,first:c.first,group:!!c.group,sys:sysPrompt(c),
+      hist:a.slice(-14).map(m=>({role:m.me?"user":"assistant",text:((c.group&&!m.me&&m.from)?m.from+": ":"")+String(m.t).slice(0,1500),d:m.d})),
+      aperti:a.filter(m=>m.me&&(m.st==="todo"||m.st==="doing")).slice(-5).map(m=>({t:String(m.t).slice(0,400),d:m.d}))}});
+  try{await fetch(api("contesto"),{method:"POST",headers:apiH(),body:JSON.stringify({nome:S.name,off:!S.teamMsg,membri})})}catch(e){}
+}
+/* Notifiche push: il telefono riceve un avviso vuoto e il service worker scarica i messaggi da qui */
+function b64uBytes(s){s=s.replace(/-/g,"+").replace(/_/g,"/");s+="===".slice((s.length+3)%4);return Uint8Array.from(atob(s),c=>c.charCodeAt(0))}
+async function pushCfg(){try{const c=await caches.open("089cfg");
+  const names={};T.forEach(x=>names[x.id]=x.n);
+  await c.put("./__cfg",new Response(JSON.stringify({url:S.aiUrl,tok:localStorage.getItem("089tok"),preview:S.preview,last:+localStorage.getItem("089inbox")||0,names})))}catch(e){}}
+function pushState(){const e=$("#pushTx");if(!e)return;e.textContent=S.push?"Attive su questo dispositivo":"Non attive su questo dispositivo";$("#pushBtn").textContent=S.push?"Spegni":"Attiva"}
+async function pushOn(){
+  if(!canSrv()){toast("Serve il centralino: controlla l'indirizzo in Impostazioni > Chat");return}
+  if(!("serviceWorker" in navigator)||!("PushManager" in window)){toast(IOS?"Su iPhone: aggiungi l'app alla schermata Home e aprila da lì":"Questo browser non supporta le notifiche push");return}
+  if(await Notification.requestPermission()!=="granted"){toast("Permesso per le notifiche non concesso");return}
+  try{const reg=await navigator.serviceWorker.ready;
+    const r=await fetch(api("chiave"),{headers:apiH()});const j=await r.json().catch(()=>({}));if(!j.key)throw new Error(j.error||"centralino non aggiornato");
+    let sub=await reg.pushManager.getSubscription();
+    if(sub&&localStorage.getItem("089pushkey")!==j.key){await sub.unsubscribe();sub=null}
+    sub=sub||await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64uBytes(j.key)});
+    const s=await fetch(api("iscrivi"),{method:"POST",headers:apiH(),body:JSON.stringify({endpoint:sub.endpoint})});if(!s.ok)throw new Error("iscrizione rifiutata");
+    localStorage.setItem("089pushkey",j.key);S.push=true;saveS();await pushCfg();pushState();toast("Notifiche attive anche ad app chiusa");
+  }catch(e){toast("Non riesco ad attivarle: "+e.message)}
+}
+async function pushOff(){
+  try{const reg=await navigator.serviceWorker.ready;const sub=await reg.pushManager.getSubscription();
+    if(sub){await fetch(api("disiscrivi"),{method:"POST",headers:apiH(),body:JSON.stringify({endpoint:sub.endpoint})}).catch(()=>{});await sub.unsubscribe()}}catch(e){}
+  S.push=false;saveS();pushState();toast("Notifiche ad app chiusa spente")}
+$("#pushBtn").onclick=()=>S.push?pushOff():pushOn();
+$("#pushTest").onclick=async()=>{if(!canSrv()){toast("Serve il centralino: controlla l'indirizzo in Impostazioni > Chat");return}
+  try{const r=await fetch(api("prova"),{method:"POST",headers:apiH(),body:"{}"});const j=await r.json();if(!r.ok)throw new Error(j.error||r.status);
+    toast(j.avvisati?"Inviata a "+j.avvisati+(j.avvisati>1?" dispositivi":" dispositivo"):"Messaggio inviato: notifiche ad app chiusa non attive");setTimeout(fetchInbox,1500)}
+  catch(e){toast("Centralino non raggiungibile: "+e.message)}};
+pushState();if(S.push)pushCfg();
+setTimeout(()=>{fetchInbox();sendCtx()},1200);
+setInterval(()=>{if(!document.hidden)fetchInbox()},60000);
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)fetchInbox()});
 
 /* ---------- PIN al primo accesso da ogni dispositivo ---------- */
 const PIN_HASH="435bacd3ba7e97403651f042cf2f3cfeaa189c0f7ed4389f5ba21e912c09ba9b";

@@ -1,5 +1,6 @@
 // 089 Chat: funziona anche offline e apre la chat giusta quando tocchi una notifica
-const CACHE = "089chat-v6";
+const CACHE = "089chat-v7";
+const CFG = "089cfg"; // indirizzo del centralino e codice, scritti dall'app
 const FILES = ["./", "./index.html", "./manifest.webmanifest", "./icon-180.png", "./icon-192.png", "./icon-512.png"];
 
 self.addEventListener("install", e => {
@@ -7,7 +8,7 @@ self.addEventListener("install", e => {
 });
 
 self.addEventListener("activate", e => {
-  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim()));
+  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE && k !== CFG).map(k => caches.delete(k)))).then(() => self.clients.claim()));
 });
 
 // Prima la rete (così vedi sempre l'ultima versione), poi la copia salvata se sei offline
@@ -35,5 +36,38 @@ self.addEventListener("notificationclick", e => {
     }
     const url = "./" + (data.chat ? "#chat=" + data.chat + (data.msg ? "&msg=" + data.msg : "") : "");
     await self.clients.openWindow(url);
+  })());
+});
+
+// Il team ti ha scritto: il centralino manda un avviso vuoto, qui si scaricano i messaggi e si mostrano
+async function leggiCfg(k) { try { const r = await (await caches.open(CFG)).match("./__" + k); return r ? await r.json() : null; } catch (e) { return null; } }
+async function salvaCfg(k, v) { try { await (await caches.open(CFG)).put("./__" + k, new Response(JSON.stringify(v))); } catch (e) {} }
+
+self.addEventListener("push", e => {
+  e.waitUntil((async () => {
+    const c = (await leggiCfg("cfg")) || {};
+    const visto = Math.max((await leggiCfg("visto")) || 0, c.last || 0);
+    let items = [];
+    try {
+      const r = await fetch(c.url + (c.url.includes("?") ? "&" : "?") + "a=arrivo&after=" + visto, { headers: { "X-089-Key": c.tok || "" } });
+      items = (await r.json()).items || [];
+    } catch (err) {}
+    const wins = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+    wins.forEach(w => w.postMessage({ inbox: true }));
+    if (!items.length) {
+      await self.registration.showNotification("089 Chat", { body: "Nuovo messaggio dal team", tag: "089", icon: "icon-192.png", badge: "icon-192.png", data: {} });
+      return;
+    }
+    await salvaCfg("visto", items[items.length - 1].id);
+    const perChat = {};
+    items.forEach(m => (perChat[m.chat] = perChat[m.chat] || []).push(m));
+    for (const [chat, ms] of Object.entries(perChat).slice(0, 4)) {
+      const nome = (c.names || {})[chat] || "089 Chat";
+      const testo = ms.map(m => (m.from ? m.from + ": " : "") + m.t).join("\n");
+      await self.registration.showNotification(nome, {
+        body: c.preview === false ? (ms.length > 1 ? ms.length + " nuovi messaggi" : "Nuovo messaggio") : testo.slice(0, 220),
+        tag: chat, renotify: true, icon: "icon-192.png", badge: "icon-192.png", data: { chat }
+      });
+    }
   })());
 });
