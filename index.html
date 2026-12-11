@@ -1331,6 +1331,7 @@ async function pushCfg(){try{const c=await caches.open("089cfg");
   const names={};T.forEach(x=>names[x.id]=x.n);
   await c.put("./__cfg",new Response(JSON.stringify({url:S.aiUrl,tok:localStorage.getItem("089tok"),preview:S.preview,last:+localStorage.getItem("089inbox")||0,names})))}catch(e){}}
 function pushState(){const e=$("#pushTx");if(!e)return;e.textContent=S.push?"Attive su questo dispositivo":"Non attive su questo dispositivo";$("#pushBtn").textContent=S.push?"Spegni":"Attiva"}
+const conTempo=(u,o={},ms=15000)=>{const c=new AbortController(),t=setTimeout(()=>c.abort(),ms);return fetch(u,{...o,signal:c.signal}).catch(e=>{throw new Error(e.name==="AbortError"?"il centralino non risponde (controlla la connessione)":"centralino non raggiungibile")}).finally(()=>clearTimeout(t))};
 async function swPronto(){
   const tempo=ms=>new Promise(r=>setTimeout(()=>r(null),ms));
   let reg=await navigator.serviceWorker.getRegistration();
@@ -1348,12 +1349,12 @@ async function pushOn(){
     if(perm!=="granted")throw new Error(perm==="denied"?"permesso negato. Su iPhone: Impostazioni > Notifiche > 089 Chat > Consenti notifiche":"permesso non concesso");
     passo("Preparo l'app…");const reg=await swPronto();
     passo("Chiedo la chiave al centralino…");
-    const r=await fetch(api("chiave"),{headers:apiH()});const j=await r.json().catch(()=>({}));if(!j.key)throw new Error(j.error||("centralino: errore "+r.status));
+    const r=await conTempo(api("chiave"),{headers:apiH()});const j=await r.json().catch(()=>({}));if(!j.key)throw new Error(j.error||("centralino: errore "+r.status));
     passo("Iscrivo questo dispositivo…");
     let sub=await reg.pushManager.getSubscription();
     if(sub&&localStorage.getItem("089pushkey")!==j.key){await sub.unsubscribe();sub=null}
-    sub=sub||await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64uBytes(j.key)});
-    const s=await fetch(api("iscrivi"),{method:"POST",headers:apiH(),body:JSON.stringify({endpoint:sub.endpoint})});if(!s.ok)throw new Error("iscrizione rifiutata dal centralino ("+s.status+")");
+    sub=sub||await Promise.race([reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64uBytes(j.key)}),new Promise((_,no)=>setTimeout(()=>no(new Error("Apple non ha risposto all'iscrizione: riprova tra poco")),20000))]);
+    const s=await conTempo(api("iscrivi"),{method:"POST",headers:apiH(),body:JSON.stringify({endpoint:sub.endpoint})});if(!s.ok)throw new Error("iscrizione rifiutata dal centralino ("+s.status+")");
     localStorage.setItem("089pushkey",j.key);S.push=true;saveS();await pushCfg();pushState();toast("Notifiche attive anche ad app chiusa",4000);
   }catch(e){pushState();passo("Non attivate: "+e.message);toast("Non riesco ad attivarle: "+e.message,8000)}
   finally{btn.disabled=false}

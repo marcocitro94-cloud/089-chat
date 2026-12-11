@@ -1,5 +1,5 @@
 // 089 Chat: funziona anche offline e apre la chat giusta quando tocchi una notifica
-const CACHE = "089chat-v8";
+const CACHE = "089chat-v9";
 const CFG = "089cfg"; // indirizzo del centralino e codice, scritti dall'app
 const FILES = ["./", "./index.html", "./manifest.webmanifest", "./icon-180.png", "./icon-192.png", "./icon-512.png"];
 
@@ -14,6 +14,8 @@ self.addEventListener("activate", e => {
 // Prima la rete (così vedi sempre l'ultima versione), poi la copia salvata se sei offline
 self.addEventListener("fetch", e => {
   if (e.request.method !== "GET") return;
+  // le chiamate al centralino (altro sito) vanno dritte in rete, senza passare di qui
+  if (new URL(e.request.url).origin !== self.location.origin) return;
   e.respondWith(
     fetch(e.request).then(r => {
       const copy = r.clone();
