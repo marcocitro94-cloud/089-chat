@@ -820,7 +820,7 @@ function send(text,target){
   if(pp&&/^no\b/i.test(v)){pp.prop.done="no";saveH()}
   const t=c.cmd(v);const rep=!target&&replyTo?{...replyTo}:null;
   const full=rep?t+`\n(in risposta a ${rep.who}: "${rep.t.slice(0,160)}")`:t;
-  push(c,{t,cmd:full,me:true,reply:rep,st:S.work?"todo":null});
+  push(c,{t:v,cmd:full,me:true,reply:rep,st:S.work?"todo":null});
   if(S.copy)copy(full,target?"Inoltrato a "+c.first+": comando copiato":undefined);else if(target)toast("Inoltrato a "+c.first);
   if(S.openClaude)openInClaude(full);
   if(S.sound)beep();
