@@ -1283,7 +1283,7 @@ setInterval(()=>{if(prune()&&cur&&!csQuery)draw();list()},60000);
 checkRem();setInterval(checkRem,20000);
 /* App installabile */
 if("serviceWorker" in navigator&&location.protocol!=="file:"){
-  navigator.serviceWorker.register("sw.js").then(r=>swReg=r).catch(()=>{});
+  navigator.serviceWorker.register("sw.js",{updateViaCache:"none"}).then(r=>{swReg=r;r.update().catch(()=>{})}).catch(()=>{});
   navigator.serviceWorker.addEventListener("message",e=>{if(e.data?.inbox)fetchInbox();if(e.data?.open&&byId(e.data.open))open(e.data.open,e.data.msg)});
 }
 {const h=new URLSearchParams(location.hash.slice(1));const c=h.get("chat");if(c&&byId(c)){open(c,h.get("msg")||undefined);history.replaceState(null,"",location.pathname)}}
@@ -1297,7 +1297,7 @@ const canSrv=()=>!!(S.aiUrl&&localStorage.getItem("089tok")&&location.protocol!=
 async function fetchInbox(){
   if(!canSrv()||inboxBusy)return;inboxBusy=true;
   try{const last=+localStorage.getItem("089inbox")||0;
-    const r=await fetch(api("arrivo","&after="+last),{headers:apiH()});const j=await r.json();
+    const r=await fetch(api("arrivo","&after="+last),{method:"POST",headers:apiH(),body:"{}"});const j=await r.json();
     if(!r.ok||!Array.isArray(j.items))return;
     const arrivati=[];
     j.items.forEach(it=>{const c=byId(it.chat);if(!c||(H[c.id]||[]).some(m=>m.srv===it.id))return;
@@ -1349,7 +1349,7 @@ async function pushOn(){
     if(perm!=="granted")throw new Error(perm==="denied"?"permesso negato. Su iPhone: Impostazioni > Notifiche > 089 Chat > Consenti notifiche":"permesso non concesso");
     passo("Preparo l'app…");const reg=await swPronto();
     passo("Chiedo la chiave al centralino…");
-    const r=await conTempo(api("chiave"),{headers:apiH()});const j=await r.json().catch(()=>({}));if(!j.key)throw new Error(j.error||("centralino: errore "+r.status));
+    const r=await conTempo(api("chiave"),{method:"POST",headers:apiH(),body:"{}"});const j=await r.json().catch(()=>({}));if(!j.key)throw new Error(j.error||("centralino: errore "+r.status));
     passo("Iscrivo questo dispositivo…");
     let sub=await reg.pushManager.getSubscription();
     if(sub&&localStorage.getItem("089pushkey")!==j.key){await sub.unsubscribe();sub=null}
