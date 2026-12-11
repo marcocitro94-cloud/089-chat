@@ -215,6 +215,9 @@ kbd{font:inherit;font-size:12px;background:var(--bar);border:1px solid var(--chi
 #send{width:42px;height:42px;border-radius:50%;background:var(--green);color:#fff;display:grid;place-items:center;flex:none;transition:transform .15s,background .15s}
 #send:hover{background:var(--green-dk)}
 #send:active{transform:scale(.94)}
+#send.rec{background:#e0245e;animation:recp 1.2s ease-in-out infinite}
+@keyframes recp{0%,100%{box-shadow:0 0 0 0 rgba(224,36,94,.45)}50%{box-shadow:0 0 0 9px rgba(224,36,94,0)}}
+@media (prefers-reduced-motion:reduce){#send.rec{animation:none}}
 #emoji{position:absolute;bottom:62px;left:12px;background:var(--menu);border-radius:10px;box-shadow:var(--pop);padding:8px;display:grid;grid-template-columns:repeat(8,36px);gap:2px;z-index:6}
 #emoji button{width:36px;height:36px;border-radius:6px;font-size:22px;line-height:1}
 #emoji button:hover{background:var(--hover)}
@@ -342,6 +345,7 @@ kbd{font:inherit;font-size:12px;background:var(--bar);border:1px solid var(--chi
     <symbol id="i-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></symbol>
     <symbol id="i-dots" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="12" cy="19" r="1.8"/></symbol>
     <symbol id="i-smile" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M8.5 14.5s1.2 2 3.5 2 3.5-2 3.5-2"/><circle cx="9" cy="10" r=".8" fill="currentColor"/><circle cx="15" cy="10" r=".8" fill="currentColor"/></symbol>
+    <symbol id="i-mic" viewBox="0 0 24 24" fill="currentColor"><path d="M12 14.5a3.5 3.5 0 0 0 3.5-3.5V5a3.5 3.5 0 1 0-7 0v6a3.5 3.5 0 0 0 3.5 3.5Zm6-3.5a1 1 0 1 0-2 0 4 4 0 0 1-8 0 1 1 0 1 0-2 0 6 6 0 0 0 5 5.9V20H8.5a1 1 0 1 0 0 2h7a1 1 0 1 0 0-2H13v-3.1a6 6 0 0 0 5-5.9Z"/></symbol>
     <symbol id="i-send" viewBox="0 0 24 24" fill="currentColor"><path d="M3.4 20.4 21 12 3.4 3.6 3.4 10.2 15 12 3.4 13.8z"/></symbol>
     <symbol id="i-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
     <symbol id="i-user" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="10" r="3"/><path d="M6.5 18.5c1.3-2 3.200-3 5.5-3s4.2 1 5.5 3"/></symbol>
@@ -1141,7 +1145,29 @@ $("#chips").onclick=e=>{const b=e.target.closest(".chip");if(!b)return;const q=b
   $("#in").value=q;grow();
   if(/\[|[: ]$/.test(q)){const i=$("#in"),k=q.indexOf("[");i.focus();if(k>-1)i.setSelectionRange(k,q.indexOf("]")+1);else i.setSelectionRange(q.length,q.length)}else send()};
 $("#bar").onsubmit=e=>{e.preventDefault();send()};
-$("#in").oninput=()=>{emojify();grow();saveDraft()};
+$("#in").oninput=()=>{emojify();grow();saveDraft();micState()};
+/* Vocali: con il campo vuoto il tasto diventa un microfono e parte la dettatura di Apple/Google.
+   Il testo dettato viene inviato da solo quando smetti di parlare. */
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;let rec=null,recTxt="";
+function micState(){const empty=!$("#in").value.trim()&&!rec;const b=$("#send");
+  b.querySelector("use").setAttribute("href",empty?"#i-mic":"#i-send");
+  b.setAttribute("aria-label",rec?"Smetti di dettare e invia":empty?"Detta un vocale":"Invia e copia");b.classList.toggle("rec",!!rec)}
+function stopVoice(sendIt){if(!rec)return;const r0=rec;rec=null;r0.onend=null;try{r0.stop()}catch(e){}
+  $("#in").placeholder="Scrivi un messaggio";micState();
+  if(sendIt&&$("#in").value.trim())send()}
+function startVoice(){
+  if(!SR){const i=$("#in");i.focus();toast("Tocca il microfono 🎤 sulla tastiera per dettare");return}
+  recTxt="";rec=new SR();rec.lang="it-IT";rec.interimResults=true;rec.continuous=false;rec.maxAlternatives=1;
+  rec.onresult=e=>{let fin="",tmp="";for(const x of e.results)(x.isFinal?(fin+=x[0].transcript):(tmp+=x[0].transcript));
+    recTxt=fin;$("#in").value=(fin+tmp).replace(/^\s+/,"");$("#in").value=$("#in").value.charAt(0).toUpperCase()+$("#in").value.slice(1);grow()};
+  rec.onerror=e=>{const m={"not-allowed":"Permetti l'uso del microfono nelle impostazioni del telefono","service-not-allowed":"Attiva Siri e Dettatura in Impostazioni > Generali > Tastiera","no-speech":"Non ho sentito niente: riprova","network":"Dettatura non disponibile senza internet"}[e.error];
+    if(m)toast(m);if(e.error==="not-allowed"||e.error==="service-not-allowed"){rec=null;micState();$("#in").focus()}};
+  rec.onend=()=>stopVoice(true);
+  try{rec.start();$("#in").placeholder="Sto ascoltando… tocca di nuovo per inviare";micState();navigator.vibrate?.(30)}
+  catch(e){rec=null;micState();$("#in").focus();toast("Tocca il microfono 🎤 sulla tastiera per dettare")}}
+$("#send").addEventListener("click",e=>{if(rec){e.preventDefault();stopVoice(true);return}
+  if(!$("#in").value.trim()){e.preventDefault();startVoice()}},true);
+setInterval(()=>{if(!rec)micState()},400);
 $("#in").addEventListener("blur",()=>cur&&list());
 $("#pasteBtn").onclick=pasteReply;
 $("#clientBtn").onclick=e=>{e.stopPropagation();if(e.currentTarget.getAttribute("aria-expanded")==="true"){closeMenu();return}clientMenu(e.currentTarget)};
