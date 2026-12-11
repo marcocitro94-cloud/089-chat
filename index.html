@@ -473,6 +473,7 @@ kbd{font:inherit;font-size:12px;background:var(--bar);border:1px solid var(--chi
           <div class="row"><div class="t"><b>Messaggi</b><small>Notifica quando risponde un componente</small></div><label class="sw"><input type="checkbox" data-s="nMsg"><i></i></label></div>
           <div class="row"><div class="t"><b>Gruppi</b><small>Notifica dal gruppo "Tutto il team"</small></div><label class="sw"><input type="checkbox" data-s="nGroup"><i></i></label></div>
           <div class="row"><div class="t"><b>Mostra anteprime</b><small>Testo del messaggio nelle notifiche</small></div><label class="sw"><input type="checkbox" data-s="preview"><i></i></label></div>
+          <div class="row"><div class="t"><b>Suono all'arrivo dei messaggi</b><small>Quando l'app è aperta. Ad app chiusa l'iPhone usa il suono di sistema</small></div><label class="sw"><input type="checkbox" data-s="inSound"><i></i></label></div>
           <div class="row"><div class="t"><b>Riproduci suoni all'invio dei messaggi</b></div><label class="sw"><input type="checkbox" data-s="sound"><i></i></label></div>
           <div class="row"><div class="t"><b>Notifiche del computer</b><small id="permTx"></small></div><label class="sw"><input type="checkbox" data-s="desktop"><i></i></label></div>
           <div class="row"><div class="t"><b>Invia notifica di prova</b></div><button class="btn" id="testN">Invia</button></div>
@@ -659,7 +660,7 @@ const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const ico=(id,s=20)=>`<svg width="${s}" height="${s}"><use href="#i-${id}"/></svg>`;
 const DEF={theme:"light",wall:"doodle",fs:15,enter:true,copy:true,reply:true,chips:true,spell:true,emoji:true,receipts:true,ephDef:"0",
-  nMsg:true,nGroup:true,preview:true,sound:false,desktop:false,name:"Marco Citro",about:"089 Informatica · Salerno",role:"Titolare",
+  nMsg:true,nGroup:true,preview:true,sound:false,inSound:true,desktop:false,name:"Marco Citro",about:"089 Informatica · Salerno",role:"Titolare",
   openClaude:false,work:true,clients:[],ai:true,teamMsg:true,push:false,aiUrl:"https://pocketwork.it/089chat-api/api.php"};
 const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))||d}catch(e){return d}};
 let S={...DEF,...load("089set",{})};
@@ -804,8 +805,15 @@ let toastT;
 function toast(t,ms){const e=$("#toast");e.innerHTML=ico("check",18)+esc(t);e.classList.add("on");clearTimeout(toastT);toastT=setTimeout(()=>e.classList.remove("on"),ms||2200)}
 let actx;
 function beep(){try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();const o=actx.createOscillator(),g=actx.createGain(),t=actx.currentTime;o.type="sine";o.frequency.setValueAtTime(880,t);o.frequency.exponentialRampToValueAtTime(1320,t+.08);g.gain.setValueAtTime(.12,t);g.gain.exponentialRampToValueAtTime(.001,t+.18);o.connect(g).connect(actx.destination);o.start();o.stop(t+.2)}catch(e){}}
+function ding(){try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();if(actx.state==="suspended")actx.resume();
+  const t0=actx.currentTime;[[1175,0],[1568,.11]].forEach(([f,d])=>{const o=actx.createOscillator(),g=actx.createGain(),t=t0+d;
+    o.type="triangle";o.frequency.setValueAtTime(f,t);g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.22,t+.012);g.gain.exponentialRampToValueAtTime(.0001,t+.22);
+    o.connect(g).connect(actx.destination);o.start(t);o.stop(t+.24)})}catch(e){}}
+/* iPhone: l'audio si sblocca solo dopo un tocco */
+document.addEventListener("pointerdown",()=>{try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();if(actx.state==="suspended")actx.resume()}catch(e){}},{once:true,capture:true});
 function notify(c,text){
   if(meta(c.id).mute||(c.group?!S.nGroup:!S.nMsg))return;
+  if(!document.hidden&&S.inSound)ding();
   if(document.hidden)showNote(c.n,S.preview?text:"Nuovo messaggio",{chat:c.id});
 }
 /* Notifiche: su iPhone passano dal service worker (app aggiunta alla schermata Home) */
@@ -1310,7 +1318,7 @@ async function fetchInbox(){
     localStorage.setItem("089inbox",String(Math.max(last,j.last||0)));
     if(arrivati.length){saveH();saveC();
       if(cur&&arrivati.some(([c])=>c===cur))draw(true);list();
-      if(S.sound&&!document.hidden)beep();
+      if(S.push&&!document.hidden&&S.inSound&&!arrivati.every(([c])=>meta(c.id).mute))ding();
       if(!S.push)arrivati.forEach(([c,t])=>notify(c,t.slice(0,160)))}
     if(S.push)pushCfg();
   }catch(e){}finally{inboxBusy=false}

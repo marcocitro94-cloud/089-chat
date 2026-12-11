@@ -1,5 +1,5 @@
 // 089 Chat: funziona anche offline e apre la chat giusta quando tocchi una notifica
-const CACHE = "089chat-v10";
+const CACHE = "089chat-v11";
 const CFG = "089cfg"; // indirizzo del centralino e codice, scritti dall'app
 const FILES = ["./", "./index.html", "./manifest.webmanifest", "./icon-180.png", "./icon-192.png", "./icon-512.png"];
 
