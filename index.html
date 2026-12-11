@@ -1291,7 +1291,7 @@ document.addEventListener("visibilitychange",()=>{if(!document.hidden)checkRem()
 
 /* ---------- Il team ti scrive per primo: posta in arrivo dal centralino ---------- */
 var ctxT=null,inboxBusy=false;
-const api=(a,q="")=>S.aiUrl+(S.aiUrl.includes("?")?"&":"?")+"a="+a+q;
+const api=(a,q="")=>S.aiUrl.replace(/api\.php.*$/,"team-api.php")+"?a="+a+q;
 const apiH=()=>({"Content-Type":"application/json","X-089-Key":localStorage.getItem("089tok")||""});
 const canSrv=()=>!!(S.aiUrl&&localStorage.getItem("089tok")&&location.protocol!=="file:");
 async function fetchInbox(){

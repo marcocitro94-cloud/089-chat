@@ -13,7 +13,7 @@ aggiornamento a pranzo (13:00, due componenti) e saluti di fine giornata (18:30,
 Al massimo 3 messaggi al giorno per componente. Si spegne in Impostazioni > Notifiche.
 
 Da fare una volta sull'hosting (cartella `089chat-api`):
-1. Carica `api.php`, `lib.php`, `team.php` e `.htaccess` (config.php resta com'è).
+1. Carica `team-api.php`, `lib.php` e `team.php`. Non toccano `api.php`, `config.php` e `.htaccess`, che restano come sono.
 2. In cPanel > Processi Cron aggiungi, ogni 15 minuti (`*/15 * * * *`):
    `php /home/UTENTE/public_html/089chat-api/team.php`
 3. Nell'app: Impostazioni > Notifiche > "Anche ad app chiusa" > Attiva. Su iPhone l'app deve essere aperta dalla schermata Home.

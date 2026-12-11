@@ -49,7 +49,7 @@ self.addEventListener("push", e => {
     const visto = Math.max((await leggiCfg("visto")) || 0, c.last || 0);
     let items = [];
     try {
-      const r = await fetch(c.url + (c.url.includes("?") ? "&" : "?") + "a=arrivo&after=" + visto, { headers: { "X-089-Key": c.tok || "" } });
+      const r = await fetch(c.url.replace(/api\.php.*$/, "team-api.php") + "?a=arrivo&after=" + visto, { headers: { "X-089-Key": c.tok || "" } });
       items = (await r.json()).items || [];
     } catch (err) {}
     const wins = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
