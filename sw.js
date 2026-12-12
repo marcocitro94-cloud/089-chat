@@ -1,5 +1,5 @@
 // 089 Chat: funziona anche offline e apre la chat giusta quando tocchi una notifica
-const CACHE = "089chat-v11";
+const CACHE = "089chat-v12";
 const CFG = "089cfg"; // indirizzo del centralino e codice, scritti dall'app
 const FILES = ["./", "./index.html", "./manifest.webmanifest", "./icon-180.png", "./icon-192.png", "./icon-512.png"];
 
@@ -51,21 +51,24 @@ self.addEventListener("push", e => {
     const visto = Math.max((await leggiCfg("visto")) || 0, c.last || 0);
     let items = [];
     try {
-      const r = await fetch(c.url.replace(/api\.php.*$/, "team-api.php") + "?a=arrivo&after=" + visto, { headers: { "X-089-Key": c.tok || "" } });
-      items = (await r.json()).items || [];
+      if (c.url && c.sess && visto > 0) {
+        const r = await fetch(c.url + "/api/sync?since=" + visto, { headers: { "X-Sessione": c.sess } });
+        const msgs = (await r.json()).messaggi || [];
+        if (msgs.length) await salvaCfg("visto", Math.max(...msgs.map(m => m.id)));
+        items = msgs.filter(m => m.autore !== c.autore);
+      }
     } catch (err) {}
     const wins = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
     wins.forEach(w => w.postMessage({ inbox: true }));
     if (!items.length) {
-      await self.registration.showNotification("089 Chat", { body: "Nuovo messaggio dal team", tag: "089", icon: "icon-192.png", badge: "icon-192.png", data: {} });
+      await self.registration.showNotification("089 Chat", { body: "Nuovo messaggio", tag: "089", icon: "icon-192.png", badge: "icon-192.png", data: {} });
       return;
     }
-    await salvaCfg("visto", items[items.length - 1].id);
     const perChat = {};
     items.forEach(m => (perChat[m.chat] = perChat[m.chat] || []).push(m));
     for (const [chat, ms] of Object.entries(perChat).slice(0, 4)) {
       const nome = (c.names || {})[chat] || "089 Chat";
-      const testo = ms.map(m => (m.from ? m.from + ": " : "") + m.t).join("\n");
+      const testo = ms.map(m => m.autore + ": " + m.testo).join("\n");
       await self.registration.showNotification(nome, {
         body: c.preview === false ? (ms.length > 1 ? ms.length + " nuovi messaggi" : "Nuovo messaggio") : testo.slice(0, 220),
         tag: chat, renotify: true, icon: "icon-192.png", badge: "icon-192.png", data: { chat }

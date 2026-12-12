@@ -5,6 +5,8 @@ compatibility_date = "2025-01-01"
 [vars]
 # Pagine autorizzate a chiamare l'API (non è un segreto)
 ORIGINI_CONSENTITE = "https://marcocitro94-cloud.github.io"
+# Chiave pubblica delle notifiche (pubblica per natura; la privata è un segreto su Cloudflare)
+VAPID_PUBLIC = "BKDKdb5GXbLofOBJulvc4m58zW3pJzRSIR8q5vlpFzRfLNLfeTaLM115eM8sidN1B5qRbxltdoNaWnfVcW9U3Gs"
 
 [[d1_databases]]
 binding = "DB"

@@ -10,6 +10,38 @@ const LIMITE_LOGIN_GLOBALE = 40; // ogni 15 minuti in totale (contro attacchi da
 
 const enc = new TextEncoder();
 
+// --- Notifiche push (avviso vuoto firmato VAPID: la pagina/service worker scarica poi i messaggi) ---
+const b64u = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+const b64uTesto = (t) => b64u(enc.encode(t));
+
+async function intestazioneVapid(env, endpoint) {
+  const intest = b64uTesto(JSON.stringify({ typ: "JWT", alg: "ES256" }));
+  const claim = b64uTesto(JSON.stringify({
+    aud: new URL(endpoint).origin,
+    exp: Math.floor(Date.now() / 1000) + 12 * 3600,
+    sub: "https://marcocitro94-cloud.github.io/089-chat/",
+  }));
+  const chiave = await crypto.subtle.importKey("jwk", JSON.parse(env.VAPID_PRIVATE_JWK), { name: "ECDSA", namedCurve: "P-256" }, false, ["sign"]);
+  const firma = await crypto.subtle.sign({ name: "ECDSA", hash: "SHA-256" }, chiave, enc.encode(intest + "." + claim));
+  return "vapid t=" + intest + "." + claim + "." + b64u(firma) + ", k=" + env.VAPID_PUBLIC;
+}
+
+async function mandaPush(env, endpoint) {
+  try {
+    const r = await fetch(endpoint, { method: "POST", headers: { Authorization: await intestazioneVapid(env, endpoint), TTL: "3600", Urgency: "high" } });
+    if (r.status === 404 || r.status === 410) await env.DB.prepare("DELETE FROM iscrizioni WHERE endpoint = ?1").bind(endpoint).run();
+    return r.status;
+  } catch {
+    return 0;
+  }
+}
+
+async function avvisaTutti(env, autoreMsg) {
+  if (!env.VAPID_PRIVATE_JWK || !env.VAPID_PUBLIC) return;
+  const { results } = await env.DB.prepare("SELECT endpoint FROM iscrizioni WHERE autore != ?1 LIMIT 40").bind(autoreMsg).all();
+  await Promise.allSettled(results.map((r) => mandaPush(env, r.endpoint)));
+}
+
 function cors(req, env) {
   const o = req.headers.get("Origin") || "";
   const ok = (env.ORIGINI_CONSENTITE || "").split(",").map((s) => s.trim()).filter(Boolean);
@@ -104,7 +136,7 @@ async function leggiJson(req) {
 }
 
 export default {
-  async fetch(req, env) {
+  async fetch(req, env, ctx) {
     if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: cors(req, env) });
     if (!env.PIN_CHAT || !env.CHIAVE_TEAM) return errore(req, env, 500, "Server non configurato (mancano i segreti)");
 
@@ -112,6 +144,8 @@ export default {
     const p = url.pathname.replace(/\/+$/, "");
 
     if (p === "/api/health") return risposta(req, env, { ok: true });
+
+    if (p === "/api/push/chiave") return risposta(req, env, { ok: true, chiave: env.VAPID_PUBLIC || null });
 
     // --- Login con PIN (verificato qui, sul server) ---
     if (p === "/api/login" && req.method === "POST") {
@@ -146,6 +180,29 @@ export default {
       return risposta(req, env, { ok: true, messaggi: righe.map(formatta), azzerati });
     }
 
+    // --- Notifiche: iscrizione del dispositivo ---
+    if (p.startsWith("/api/push/") && req.method === "POST") {
+      if ((await conta(env, "push:" + ip(req), 60)) > 20) return errore(req, env, 429, "Troppe richieste");
+      const b = await leggiJson(req);
+      const endpoint = b && typeof b.endpoint === "string" ? b.endpoint : "";
+      if (!/^https:\/\/[^\s]{10,1000}$/.test(endpoint)) return errore(req, env, 400, "Endpoint non valido");
+      if (p === "/api/push/iscrivi") {
+        if (!AUTORI.includes(b.autore)) return errore(req, env, 400, "Autore non valido");
+        await env.DB.prepare("INSERT INTO iscrizioni (endpoint, autore, creato) VALUES (?1, ?2, ?3) ON CONFLICT(endpoint) DO UPDATE SET autore = ?2")
+          .bind(endpoint, b.autore, Date.now()).run();
+        return risposta(req, env, { ok: true });
+      }
+      if (p === "/api/push/disiscrivi") {
+        await env.DB.prepare("DELETE FROM iscrizioni WHERE endpoint = ?1").bind(endpoint).run();
+        return risposta(req, env, { ok: true });
+      }
+      if (p === "/api/push/prova") {
+        const ok = await env.DB.prepare("SELECT 1 AS x FROM iscrizioni WHERE endpoint = ?1").bind(endpoint).first();
+        if (!ok) return errore(req, env, 404, "Dispositivo non iscritto");
+        return risposta(req, env, { ok: true, stato: await mandaPush(env, endpoint) });
+      }
+    }
+
     // --- Messaggi di una chat ---
     const m = p.match(/^\/api\/chats\/([a-z]+)\/messages$/);
     if (m) {
@@ -171,6 +228,7 @@ export default {
         const ts = Date.now();
         const r = await env.DB.prepare("INSERT INTO messaggi (chat, autore, testo, ts) VALUES (?1, ?2, ?3, ?4) RETURNING *")
           .bind(chat, autore, testo, ts).first();
+        ctx.waitUntil(avvisaTutti(env, autore));
         return risposta(req, env, { ok: true, messaggio: formatta(r) }, 201);
       }
 

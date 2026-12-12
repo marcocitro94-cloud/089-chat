@@ -481,7 +481,7 @@ kbd{font:inherit;font-size:12px;background:var(--bar);border:1px solid var(--chi
         <div class="grp"><h3>Il team ti scrive</h3>
           <div class="row"><div class="t"><b>Messaggi dal team</b><small>Buongiorno, aggiornamenti sul lavoro, saluti di fine giornata e domande quando a qualcuno serve un'informazione. Dal lunedì al sabato.</small></div><label class="sw"><input type="checkbox" data-s="teamMsg"><i></i></label></div>
           <div class="row"><div class="t"><b>Anche ad app chiusa</b><small id="pushTx">Non attive su questo dispositivo</small></div><button class="btn" id="pushBtn">Attiva</button></div>
-          <div class="row"><div class="t"><b>Prova dal centralino</b><small>Arriva come un messaggio vero del team</small></div><button class="btn" id="pushTest">Invia</button></div>
+          <div class="row"><div class="t"><b>Notifica di prova</b><small>Invia un avviso a questo dispositivo</small></div><button class="btn" id="pushTest">Invia</button></div>
         </div>
       </div>
 
@@ -1308,7 +1308,7 @@ checkRem();setInterval(checkRem,20000);
 /* App installabile */
 if("serviceWorker" in navigator&&location.protocol!=="file:"){
   navigator.serviceWorker.register("sw.js",{updateViaCache:"none"}).then(r=>{swReg=r;r.update().catch(()=>{})}).catch(()=>{});
-  navigator.serviceWorker.addEventListener("message",e=>{if(e.data?.inbox)fetchInbox();if(e.data?.open&&byId(e.data.open))open(e.data.open,e.data.msg)});
+  navigator.serviceWorker.addEventListener("message",e=>{if(e.data?.inbox)sync(false);if(e.data?.open&&byId(e.data.open))open(e.data.open,e.data.msg)});
 }
 {const h=new URLSearchParams(location.hash.slice(1));const c=h.get("chat");if(c&&byId(c)){open(c,h.get("msg")||undefined);history.replaceState(null,"",location.pathname)}}
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)checkRem()});
@@ -1353,7 +1353,7 @@ async function sendCtx(){return;
 function b64uBytes(s){s=s.replace(/-/g,"+").replace(/_/g,"/");s+="===".slice((s.length+3)%4);return Uint8Array.from(atob(s),c=>c.charCodeAt(0))}
 async function pushCfg(){try{const c=await caches.open("089cfg");
   const names={};T.forEach(x=>names[x.id]=x.n);
-  await c.put("./__cfg",new Response(JSON.stringify({url:S.aiUrl,tok:localStorage.getItem("089tok"),preview:S.preview,last:+localStorage.getItem("089inbox")||0,names})))}catch(e){}}
+  await c.put("./__cfg",new Response(JSON.stringify({url:API_URL,sess:localStorage.getItem("089sess"),autore:AUTH,preview:S.preview,last:lastSid,names})))}catch(e){}}
 function pushState(){const e=$("#pushTx");if(!e)return;e.textContent=S.push?"Attive su questo dispositivo":"Non attive su questo dispositivo";$("#pushBtn").textContent=S.push?"Spegni":"Attiva"}
 const conTempo=(u,o={},ms=15000)=>{const c=new AbortController(),t=setTimeout(()=>c.abort(),ms);return fetch(u,{...o,signal:c.signal}).catch(e=>{throw new Error(e.name==="AbortError"?"il centralino non risponde (controlla la connessione)":"centralino non raggiungibile")}).finally(()=>clearTimeout(t))};
 async function swPronto(){
@@ -1365,34 +1365,37 @@ async function swPronto(){
   return pronto}
 async function pushOn(){
   const btn=$("#pushBtn"),tx=$("#pushTx");const passo=t=>{if(tx)tx.textContent=t};
-  if(!canSrv()){toast("Serve il centralino: controlla l'indirizzo in Impostazioni > Chat",6000);passo("Manca il centralino o il PIN");return}
-  if(!("serviceWorker" in navigator)||!("PushManager" in window)||!("Notification" in window)){const t=IOS?"Su iPhone: apri 089 Chat dall'icona sulla schermata Home, non da Safari":"Questo browser non supporta le notifiche push";toast(t,7000);passo(t);return}
+  if(!("serviceWorker" in navigator)||!("PushManager" in window)||!("Notification" in window)){toast("Questo browser non supporta le notifiche ad app chiusa. Su iPhone: aggiungi prima l'app alla Home.",7000);return}
   btn.disabled=true;passo("Chiedo il permesso…");
   try{
     const perm=Notification.permission==="granted"?"granted":await Notification.requestPermission();
     if(perm!=="granted")throw new Error(perm==="denied"?"permesso negato. Su iPhone: Impostazioni > Notifiche > 089 Chat > Consenti notifiche":"permesso non concesso");
     passo("Preparo l'app…");const reg=await swPronto();
-    passo("Chiedo la chiave al centralino…");
-    const r=await conTempo(api("chiave"),{method:"POST",headers:apiH(),body:"{}"});const j=await r.json().catch(()=>({}));if(!j.key)throw new Error(j.error||("centralino: errore "+r.status));
+    passo("Chiedo la chiave al server…");
+    const j=await (await fetch(API_URL+"/api/push/chiave")).json().catch(()=>({}));if(!j.chiave)throw new Error("chiave notifiche non disponibile");
     passo("Iscrivo questo dispositivo…");
     let sub=await reg.pushManager.getSubscription();
-    if(sub&&localStorage.getItem("089pushkey")!==j.key){await sub.unsubscribe();sub=null}
-    sub=sub||await Promise.race([reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64uBytes(j.key)}),new Promise((_,no)=>setTimeout(()=>no(new Error("Apple non ha risposto all'iscrizione: riprova tra poco")),20000))]);
-    const s=await conTempo(api("iscrivi"),{method:"POST",headers:apiH(),body:JSON.stringify({endpoint:sub.endpoint})});if(!s.ok)throw new Error("iscrizione rifiutata dal centralino ("+s.status+")");
-    localStorage.setItem("089pushkey",j.key);S.push=true;saveS();await pushCfg();pushState();toast("Notifiche attive anche ad app chiusa",4000);
+    if(sub&&localStorage.getItem("089pushkey")!==j.chiave){await sub.unsubscribe();sub=null}
+    sub=sub||await Promise.race([reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64uBytes(j.chiave)}),new Promise((_,no)=>setTimeout(()=>no(new Error("il sistema non ha risposto all'iscrizione: riprova tra poco")),20000))]);
+    await srv("/api/push/iscrivi",{method:"POST",body:JSON.stringify({endpoint:sub.endpoint,autore:AUTH})});
+    localStorage.setItem("089pushkey",j.chiave);S.push=true;saveS();await pushCfg();pushState();toast("Notifiche attive anche ad app chiusa",4000);
   }catch(e){pushState();passo("Non attivate: "+e.message);toast("Non riesco ad attivarle: "+e.message,8000)}
   finally{btn.disabled=false}
 }
 async function pushOff(){
   try{const reg=await navigator.serviceWorker.ready;const sub=await reg.pushManager.getSubscription();
-    if(sub){await fetch(api("disiscrivi"),{method:"POST",headers:apiH(),body:JSON.stringify({endpoint:sub.endpoint})}).catch(()=>{});await sub.unsubscribe()}}catch(e){}
+    if(sub){await srv("/api/push/disiscrivi",{method:"POST",body:JSON.stringify({endpoint:sub.endpoint})}).catch(()=>{});await sub.unsubscribe()}}catch(e){}
   S.push=false;saveS();pushState();toast("Notifiche ad app chiusa spente")}
+// dopo un nuovo accesso (anche con un altro autore) aggiorna l'iscrizione di questo dispositivo
+async function pushRiallinea(){if(!S.push)return;try{const reg=await navigator.serviceWorker.ready;const sub=await reg.pushManager.getSubscription();
+  if(sub)await srv("/api/push/iscrivi",{method:"POST",body:JSON.stringify({endpoint:sub.endpoint,autore:AUTH})});await pushCfg()}catch(e){}}
 $("#pushBtn").onclick=()=>S.push?pushOff():pushOn();
-$("#pushTest").onclick=async()=>{if(!canSrv()){toast("Serve il centralino: controlla l'indirizzo in Impostazioni > Chat");return}
-  try{const r=await fetch(api("prova"),{method:"POST",headers:apiH(),body:"{}"});const j=await r.json();if(!r.ok)throw new Error(j.error||r.status);
-    toast(j.avvisati?"Inviata a "+j.avvisati+(j.avvisati>1?" dispositivi":" dispositivo"):"Messaggio inviato: notifiche ad app chiusa non attive");setTimeout(fetchInbox,1500)}
-  catch(e){toast("Centralino non raggiungibile: "+e.message)}};
-pushState();if(S.push)pushCfg();
+$("#pushTest").onclick=async()=>{
+  try{const reg=await navigator.serviceWorker.ready;const sub=await reg.pushManager.getSubscription();if(!sub){toast("Prima attiva le notifiche ad app chiusa");return}
+    const j=await srv("/api/push/prova",{method:"POST",body:JSON.stringify({endpoint:sub.endpoint})});
+    toast(j.stato>=200&&j.stato<300?"Notifica di prova inviata":"Il servizio notifiche ha risposto "+j.stato)}
+  catch(e){toast("Prova non riuscita: "+e.message)}};
+pushState();
 setTimeout(()=>{fetchInbox();sendCtx()},1200);
 setInterval(()=>{if(!document.hidden)fetchInbox()},60000);
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)fetchInbox()});
@@ -1411,7 +1414,7 @@ async function key(k){
     try{const r=await fetch(API_URL+"/api/login",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({pin})});
       const j=await r.json().catch(()=>({}));
       if(r.ok&&j.sessione){ok=true;localStorage.setItem("089sess",j.sessione);AUTH=$("#autoreSel").value;localStorage.setItem("089autore",AUTH);
-        for(const id in H)(H[id]||[]).forEach(m=>{if(m.from)m.me=m.from===AUTH})}
+        for(const id in H)(H[id]||[]).forEach(m=>{if(m.from)m.me=m.from===AUTH});pushRiallinea()}
       else msg=j.errore||msg}
     catch(e){msg="Server non raggiungibile: riprova"}
     loginBusy=false;
@@ -1459,7 +1462,7 @@ async function sync(full){
       if(cur!==c||document.hidden){const mt=meta(c.id);mt.unread=Math.max(0,mt.unread)+1;saveC()}
       notify(c,(m.from+": "+m.t).slice(0,160));if(S.inSound)ding()});
     if(changed){if(cur)draw(!full&&nuovi.some(n=>n.chat===cur.id));list()}
-    firstSync=false;
+    firstSync=false;if(S.push)pushCfg();
     if(!full&&j.messaggi.length>=500){syncing=false;return sync(false)}
   }catch(e){ if(full)toast("Non riesco a caricare i messaggi: "+e.message,5000) }
   syncing=false;
