@@ -1,0 +1,192 @@
+// 089 Chat - API condivisa (Cloudflare Worker + D1).
+// Segreti (solo lato server, mai nel codice): PIN_CHAT, CHIAVE_TEAM.
+
+const CHATS = ["team", "vittorio", "gennaro", "carmela", "amedeo", "sofia", "claudio", "gianluca", "gemello"];
+const AUTORI = ["Marco", "Muse", "Gennaro", "Sofia", "Carmela", "Claudio", "Gianluca", "Gemello Marco", "Vittorio", "Amedeo"];
+const MAX_TESTO = 4000;
+const LIMITE_MSG_AL_MINUTO = 30; // per indirizzo IP (o per chiave team)
+const LIMITE_LOGIN_FALLITI = 5; // ogni 15 minuti per indirizzo IP
+const LIMITE_LOGIN_GLOBALE = 40; // ogni 15 minuti in totale (contro attacchi da più IP)
+
+const enc = new TextEncoder();
+
+function cors(req, env) {
+  const o = req.headers.get("Origin") || "";
+  const ok = (env.ORIGINI_CONSENTITE || "").split(",").map((s) => s.trim()).filter(Boolean);
+  const locale = /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(o);
+  const h = {
+    "Access-Control-Allow-Methods": "GET,POST,DELETE,OPTIONS",
+    "Access-Control-Allow-Headers": "Content-Type,X-Sessione,X-Team-Key,X-Conferma",
+    "Access-Control-Max-Age": "86400",
+    Vary: "Origin",
+  };
+  if (o && (ok.includes(o) || locale)) h["Access-Control-Allow-Origin"] = o;
+  return h;
+}
+
+const risposta = (req, env, dati, stato = 200) =>
+  new Response(JSON.stringify(dati), {
+    status: stato,
+    headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", ...cors(req, env) },
+  });
+
+const errore = (req, env, stato, msg) => risposta(req, env, { ok: false, errore: msg }, stato);
+
+async function hmacHex(chiave, testo) {
+  const k = await crypto.subtle.importKey("raw", enc.encode(chiave), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const s = await crypto.subtle.sign("HMAC", k, enc.encode(testo));
+  return [...new Uint8Array(s)].map((x) => x.toString(16).padStart(2, "0")).join("");
+}
+
+// Confronto a tempo costante (confronta gli hash, non i valori)
+async function uguali(a, b) {
+  const [x, y] = await Promise.all([hmacHex("cmp", String(a)), hmacHex("cmp", String(b))]);
+  let d = 0;
+  for (let i = 0; i < x.length; i++) d |= x.charCodeAt(i) ^ y.charCodeAt(i);
+  return d === 0;
+}
+
+const gettone = (env) => hmacHex(env.CHIAVE_TEAM, "sessione-web:" + env.PIN_CHAT);
+
+// Chi sta chiamando: "web" (ha inserito il PIN), "team" (chiave API) o null
+async function chi(req, env) {
+  const t = req.headers.get("X-Team-Key");
+  if (t && env.CHIAVE_TEAM && (await uguali(t, env.CHIAVE_TEAM))) return "team";
+  const s = req.headers.get("X-Sessione");
+  if (s && env.CHIAVE_TEAM && env.PIN_CHAT && (await uguali(s, await gettone(env)))) return "web";
+  return null;
+}
+
+// Contatore a finestra fissa su D1. Ritorna il conteggio dopo l'incremento.
+async function conta(env, chiave, durataSec) {
+  const finestra = Math.floor(Date.now() / 1000 / durataSec);
+  const k = chiave + ":" + finestra;
+  await env.DB.prepare("INSERT INTO limiti (k, n, scade) VALUES (?1, 1, ?2) ON CONFLICT(k) DO UPDATE SET n = n + 1")
+    .bind(k, Math.floor(Date.now() / 1000) + durataSec * 2).run();
+  const r = await env.DB.prepare("SELECT n FROM limiti WHERE k = ?1").bind(k).first();
+  if (Math.random() < 0.02) await env.DB.prepare("DELETE FROM limiti WHERE scade < ?1").bind(Math.floor(Date.now() / 1000)).run();
+  return r ? r.n : 1;
+}
+
+async function conteggio(env, chiave, durataSec) {
+  const finestra = Math.floor(Date.now() / 1000 / durataSec);
+  const r = await env.DB.prepare("SELECT n FROM limiti WHERE k = ?1").bind(chiave + ":" + finestra).first();
+  return r ? r.n : 0;
+}
+
+const ip = (req) => req.headers.get("CF-Connecting-IP") || "locale";
+
+const ROMA = new Intl.DateTimeFormat("it-IT", { timeZone: "Europe/Rome", dateStyle: "short", timeStyle: "short" });
+
+const formatta = (r) => ({
+  id: r.id,
+  chat: r.chat,
+  autore: r.autore,
+  testo: r.testo,
+  ts: r.ts,
+  iso: new Date(r.ts).toISOString(),
+  ora_roma: ROMA.format(new Date(r.ts)),
+});
+
+async function elenco(env, chat, limite) {
+  const { results } = await env.DB.prepare(
+    "SELECT * FROM (SELECT * FROM messaggi WHERE chat = ?1 ORDER BY id DESC LIMIT ?2) ORDER BY id ASC"
+  ).bind(chat, limite).all();
+  return results.map(formatta);
+}
+
+async function leggiJson(req) {
+  try {
+    return await req.json();
+  } catch {
+    return null;
+  }
+}
+
+export default {
+  async fetch(req, env) {
+    if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: cors(req, env) });
+    if (!env.PIN_CHAT || !env.CHIAVE_TEAM) return errore(req, env, 500, "Server non configurato (mancano i segreti)");
+
+    const url = new URL(req.url);
+    const p = url.pathname.replace(/\/+$/, "");
+
+    if (p === "/api/health") return risposta(req, env, { ok: true });
+
+    // --- Login con PIN (verificato qui, sul server) ---
+    if (p === "/api/login" && req.method === "POST") {
+      const chiave = "login:" + ip(req);
+      if ((await conteggio(env, chiave, 900)) >= LIMITE_LOGIN_FALLITI || (await conteggio(env, "login:tutti", 900)) >= LIMITE_LOGIN_GLOBALE)
+        return errore(req, env, 429, "Troppi tentativi sbagliati. Riprova tra 15 minuti.");
+      const b = await leggiJson(req);
+      if (!b || typeof b.pin !== "string") return errore(req, env, 400, "PIN mancante");
+      if (!(await uguali(b.pin, env.PIN_CHAT))) {
+        await conta(env, chiave, 900);
+        await conta(env, "login:tutti", 900);
+        return errore(req, env, 401, "PIN sbagliato");
+      }
+      return risposta(req, env, { ok: true, sessione: await gettone(env), autori: AUTORI, chats: CHATS });
+    }
+
+    const ruolo = await chi(req, env);
+    if (!ruolo) return errore(req, env, 401, "Non autorizzato");
+
+    // --- Sincronizzazione per la pagina: tutto ciò che è nuovo dopo "since" ---
+    if (p === "/api/sync" && req.method === "GET") {
+      const since = Math.max(0, parseInt(url.searchParams.get("since") || "0", 10) || 0);
+      let righe;
+      if (since === 0) {
+        righe = (await env.DB.prepare("SELECT * FROM (SELECT * FROM messaggi ORDER BY id DESC LIMIT 1500) ORDER BY id ASC").all()).results;
+      } else {
+        righe = (await env.DB.prepare("SELECT * FROM messaggi WHERE id > ?1 ORDER BY id ASC LIMIT 500").bind(since).all()).results;
+      }
+      const az = (await env.DB.prepare("SELECT chat, fino_a FROM azzeramenti").all()).results;
+      const azzerati = {};
+      az.forEach((x) => (azzerati[x.chat] = x.fino_a));
+      return risposta(req, env, { ok: true, messaggi: righe.map(formatta), azzerati });
+    }
+
+    // --- Messaggi di una chat ---
+    const m = p.match(/^\/api\/chats\/([a-z]+)\/messages$/);
+    if (m) {
+      const chat = m[1];
+      if (!CHATS.includes(chat)) return errore(req, env, 404, "Chat inesistente: " + chat);
+
+      if (req.method === "GET") {
+        const lim = Math.min(200, Math.max(1, parseInt(url.searchParams.get("limit") || "50", 10) || 50));
+        return risposta(req, env, { ok: true, chat, messaggi: await elenco(env, chat, lim) });
+      }
+
+      if (req.method === "POST") {
+        const quota = ruolo === "team" ? "msg:team" : "msg:" + ip(req);
+        if ((await conta(env, quota, 60)) > LIMITE_MSG_AL_MINUTO)
+          return errore(req, env, 429, "Troppi messaggi in poco tempo. Riprova tra un minuto.");
+        const b = await leggiJson(req);
+        if (!b) return errore(req, env, 400, "Corpo JSON non valido");
+        const autore = typeof b.autore === "string" ? b.autore.trim() : "";
+        const testo = typeof b.testo === "string" ? b.testo.trim() : "";
+        if (!AUTORI.includes(autore)) return errore(req, env, 400, "Autore non valido. Ammessi: " + AUTORI.join(", "));
+        if (!testo) return errore(req, env, 400, "Testo vuoto");
+        if (testo.length > MAX_TESTO) return errore(req, env, 400, "Testo troppo lungo (massimo " + MAX_TESTO + " caratteri)");
+        const ts = Date.now();
+        const r = await env.DB.prepare("INSERT INTO messaggi (chat, autore, testo, ts) VALUES (?1, ?2, ?3, ?4) RETURNING *")
+          .bind(chat, autore, testo, ts).first();
+        return risposta(req, env, { ok: true, messaggio: formatta(r) }, 201);
+      }
+
+      if (req.method === "DELETE") {
+        // Solo dalla pagina (PIN) e con conferma esplicita
+        if (ruolo !== "web") return errore(req, env, 403, "Solo dalla pagina, con il PIN");
+        if (req.headers.get("X-Conferma") !== "svuota") return errore(req, env, 400, "Manca la conferma");
+        const ultimo = await env.DB.prepare("SELECT COALESCE(MAX(id),0) AS m FROM messaggi WHERE chat = ?1").bind(chat).first();
+        await env.DB.batch([
+          env.DB.prepare("DELETE FROM messaggi WHERE chat = ?1").bind(chat),
+          env.DB.prepare("INSERT INTO azzeramenti (chat, fino_a) VALUES (?1, ?2) ON CONFLICT(chat) DO UPDATE SET fino_a = MAX(fino_a, ?2)").bind(chat, ultimo.m),
+        ]);
+        return risposta(req, env, { ok: true });
+      }
+    }
+
+    return errore(req, env, 404, "Percorso inesistente");
+  },
+};

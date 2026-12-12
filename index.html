@@ -454,7 +454,7 @@ kbd{font:inherit;font-size:12px;background:var(--bar);border:1px solid var(--chi
           <div class="field"><label for="ordKey">Chiave dei lavori veri</label><input id="ordKey" type="password" autocomplete="off" spellcheck="false" placeholder="Incollala una volta per dispositivo"><small id="ordState">Con la chiave, il team ti chiede conferma e poi fa il lavoro su Claude, sul Mac</small></div>
         </div>
         <div class="grp"><h3>Comandi per Claude</h3>
-          <div class="row"><div class="t"><b>Copia il comando quando invii</b><small>Pronto da incollare nella chat di Claude</small></div><label class="sw"><input type="checkbox" data-s="copy"><i></i></label></div>
+          
           <div class="row"><div class="t"><b>Apri Claude dopo l'invio</b><small>Apre claude.ai con il comando già scritto</small></div><label class="sw"><input type="checkbox" data-s="openClaude"><i></i></label></div>
           <div class="row"><div class="t"><b>Risposta del componente</b><small>Spento: nessuno risponde, la chat serve solo a copiare i comandi</small></div><label class="sw"><input type="checkbox" data-s="reply"><i></i></label></div>
           <div class="row"><div class="t"><b>Comandi rapidi</b><small>I pulsanti sopra la barra di scrittura</small></div><label class="sw"><input type="checkbox" data-s="chips"><i></i></label></div>
@@ -498,8 +498,7 @@ kbd{font:inherit;font-size:12px;background:var(--bar);border:1px solid var(--chi
 
       <div class="page" data-p="aiuto">
         <div class="help">
-          <p><b>Come funziona.</b> Ogni chat è un componente del team 089 Informatica. Quello che scrivi diventa un comando già pronto, per esempio "Carmela, la pizzeria chiede…", e viene copiato.</p>
-          <p>Incolla il comando nella chat di Claude: Claude chiama il componente giusto e prepara il lavoro. Questa pagina non invia niente a nessuno.</p>
+          <p><b>Come funziona.</b> Ogni chat è condivisa: quello che scrivi viene salvato sul server e lo leggono (e rispondono) Muse e il team, da qualsiasi dispositivo. Ogni messaggio mostra autore e orario.</p>
           <p><b>Messaggi.</b> Passa sopra un messaggio e apri la freccia: rispondi, reagisci, copia, inoltra a un altro componente, segna come importante o elimina. Doppio clic mette 👍.</p>
           <p><b>Chat.</b> Dalla freccia nella lista, o col tasto destro, puoi fissare, silenziare, archiviare, segnare da leggere o aggiungere ai preferiti.</p>
           <p><b>Lavori.</b> Ogni comando diventa un lavoro "Da fare". Quando Claude ha finito, copia la sua risposta e premi il pulsante con gli appunti accanto alla barra: la risposta entra nella chat e il lavoro passa a "Fatto". Dal pulsante Lavori, in alto, vedi tutto quello che è aperto e puoi copiarlo in un solo comando.</p>
@@ -521,7 +520,7 @@ kbd{font:inherit;font-size:12px;background:var(--bar);border:1px solid var(--chi
   </header>
   <div id="pnote" hidden role="button" tabindex="0" aria-label="Nota fissata, apri per modificare"><svg width="18" height="18"><use href="#i-note"/></svg><span id="pnoteT"></span></div>
   <div id="csearch" hidden><input id="csq" placeholder="Cerca nella chat" aria-label="Cerca nella chat"><span id="csn"></span><button class="ib" id="csClose" aria-label="Chiudi ricerca"><svg width="20" height="20"><use href="#i-x"/></svg></button></div>
-  <div id="msgs"><div id="empty"><div class="lg"><img src="data:image/jpeg;base64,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" alt=""></div><h2>089 Chat</h2><p style="margin:-6px 0 14px;font-size:13px">di 089 Informatica</p><p>Scrivi a un componente del team: il messaggio viene copiato già pronto. Incollalo nella chat di Claude e lui chiama la persona giusta.</p><p>Niente viene inviato da questa pagina.</p></div></div>
+  <div id="msgs"><div id="empty"><div class="lg"><img src="data:image/jpeg;base64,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" alt=""></div><h2>089 Chat</h2><p style="margin:-6px 0 14px;font-size:13px">di 089 Informatica</p><p>Scegli una chat e scrivi: il messaggio viene salvato sul server e lo vedono tutti, da qualsiasi dispositivo.</p><p>Si aggiorna da sola ogni pochi secondi.</p></div></div>
   <div class="chips" id="chips" style="display:none"></div>
   <div id="replyb" hidden><div class="qt" id="replyq"></div><button class="ib" id="replyX" aria-label="Annulla risposta"><svg width="20" height="20"><use href="#i-x"/></svg></button></div>
   <form id="bar" hidden>
@@ -543,7 +542,8 @@ kbd{font:inherit;font-size:12px;background:var(--bar);border:1px solid var(--chi
   <div class="card">
     <div class="lg"><img id="lockLogo" alt="089 Informatica"></div>
     <h1>089 Chat</h1><div class="by">di 089 Informatica</div>
-    <p>Primo accesso da questo dispositivo.<br>Inserisci il PIN per entrare.</p>
+    <p>Inserisci il PIN per entrare.</p>
+    <label style="display:block;font-size:13px;color:var(--mute);margin:-4px 0 10px">Entro come <select id="autoreSel" style="margin-left:6px;padding:6px 8px;border-radius:8px;border:1px solid var(--line);background:var(--input);color:inherit;font-size:14px"></select></label>
     <div class="pdots" id="pdots"><i></i><i></i><i></i><i></i></div>
     <div id="lerr" role="alert"></div>
     <div class="pad" id="pad">
@@ -590,6 +590,9 @@ function face(p){
 const ME_FACE={alt:"Tu",bg:"#b2f2bb",skin:"#e2ad86",hair:"#1d1410",style:"quiff",beard:"#2a1d16",shirt:"#008069"};
 
 /* ---------- Team ---------- */
+const API_URL="https://chat-089-api.marco-citro94.workers.dev"; // <-- si imposta dopo il deploy (vedi README)
+const AUTORI=["Marco","Muse","Gennaro","Sofia","Carmela","Claudio","Gianluca","Gemello Marco","Vittorio","Amedeo"];
+const AUT_COL={Marco:"#008069",Muse:"#6d4aff",Gennaro:"#c0392b",Sofia:"#c2255c",Carmela:"#7048b6",Claudio:"#1c6fc2",Gianluca:"#9c7400","Gemello Marco":"#2b8a3e",Vittorio:"#c0661a",Amedeo:"#2f7a5a"};
 const T=[
  {id:"team",n:"Tutto il team",r:"Tu, Vittorio, Gennaro, Carmela, Amedeo, Sofia, Claudio, Gianluca, Gemello Marco",group:true,
   hi:"Ciao! Scrivi qui cosa ti serve: Claude lo passa al componente giusto.",cmd:t=>t,
@@ -659,11 +662,13 @@ const strip=t=>t.replace(/\n\(in risposta a [\s\S]*$/,"").replace(/^(Usa gemello
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const ico=(id,s=20)=>`<svg width="${s}" height="${s}"><use href="#i-${id}"/></svg>`;
-const DEF={theme:"light",wall:"doodle",fs:15,enter:true,copy:true,reply:true,chips:true,spell:true,emoji:true,receipts:true,ephDef:"0",
+const DEF={theme:"light",wall:"doodle",fs:15,enter:true,copy:false,reply:false,chips:true,spell:true,emoji:true,receipts:true,ephDef:"0",v2:1,
   nMsg:true,nGroup:true,preview:true,sound:false,inSound:true,desktop:false,name:"Marco Citro",about:"089 Informatica · Salerno",role:"Titolare",
   openClaude:false,work:true,clients:[],ai:true,teamMsg:true,push:false,aiUrl:"https://pocketwork.it/089chat-api/api.php"};
 const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))||d}catch(e){return d}};
 let S={...DEF,...load("089set",{})};
+if(!S.v2){S.copy=false;S.reply=false;S.ai=false;S.openClaude=false;S.v2=1;localStorage.setItem("089set",JSON.stringify(S))}
+let AUTH=localStorage.getItem("089autore")||"Marco";
 let H=load("089chat",{}),C=load("089meta",{});
 let cur=null,replyTo=null,filter="all",csQuery="";
 const TT={},TYP={};
@@ -681,7 +686,7 @@ const listTime=d=>{const l=dayLabel(d);return l==="Oggi"?hm(d):l};
 const EPH={24:"24 ore",168:"7 giorni",2160:"90 giorni"};
 const tick=()=>`<svg class="tk ${S.receipts?"":"grey"}" width="16" height="11" viewBox="0 0 16 11" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M1 6l3 3 6-7.5M7 8.6l.6.4 6-7.5"/></svg>`;
 /* messaggi effimeri: elimina quelli scaduti (gli importanti restano, come su WhatsApp) */
-function prune(){const now=Date.now();let ch=false;
+function prune(){return false;const now=Date.now();let ch=false;
   for(const id in H){const e=C[id]?.eph;if(!e)continue;const n=H[id].length;H[id]=H[id].filter(m=>m.star||now-m.d<e*36e5);if(H[id].length!==n)ch=true}
   if(ch)saveH();return ch}
 
@@ -773,7 +778,7 @@ function closeChat(){document.body.classList.remove("chat");closeInfo();closeMen
 function status(){const e=$("#hr"),t=TYP[cur.id];e.classList.toggle("typing",!!t);e.textContent=t?(cur.group?"Claude sta scegliendo…":"sta scrivendo…"):(cur.group?cur.r:cur.r+" · online")}
 function draw(anim){
   const m=H[cur.id]||[],q=csQuery.toLowerCase(),me=meta(cur.id);
-  let html=`<div class="note">${ico("lock",14)}<span>I comandi che scrivi qui vengono copiati: incollali nella chat di Claude. Niente viene inviato da questa pagina.</span></div>`;
+  let html="";
   if(me.eph)html+=`<div class="note">${ico("timer",14)}<span>Messaggi effimeri attivi: i messaggi spariscono dopo ${EPH[me.eph]}. Quelli importanti restano.</span></div>`;
   html+=bubble({t:cur.hi,me:false},true);
   let lastDay=null,hits=0;
@@ -787,14 +792,14 @@ function draw(anim){
   else $("#msgs").scrollTop=1e9;
 }
 function bubble(x,first,anim,q){
-  const who=cur.group&&!x.me&&x.from?`<span class="who" style="color:${x.col||"var(--green-tx)"}">${esc(x.from)}</span>`:"";
+  const who=x.from?`<span class="who" style="color:${AUT_COL[x.from]||x.col||"var(--green-tx)"}">${esc(x.from)}</span>`:"";
   const qt=x.reply?`<span class="qt"><b>${esc(x.reply.who)}</b>${esc(x.reply.t.slice(0,140))}</span>`:"";
   const rx=x.rx?`<button class="rx" data-act="unreact" aria-label="Togli reazione ${x.rx}">${x.rx}</button>`:"";
   const mb=x.id?`<button class="mb" aria-label="Opzioni messaggio" aria-expanded="false">${ico("chev",18)}</button>`:"";
   const fc=x.claude?`<span class="fromc">${ico("spark",14)}Risposta da Claude</span>`:"";
   const pill=x.st?`<span class="pill ${x.st}">${ST[x.st]}</span>`:"";
   const rem=x.rem?`<span class="rem" title="Promemoria">${ico("clock",12)}${remLabel(x.rem)}</span> `:"";
-  return `<div class="b ${x.me?"m":"t"}${first?" first":""}${anim?" new":""}${q?" hit":""}${x.rx?" has-rx":""}" ${x.id?`data-id="${x.id}"`:""}>${mb}${who}${fc}${qt}<span class="tx">${q?hilite(x.t,q):esc(x.t)}</span>${x.prop&&!x.prop.done?`<span class="prop"><button data-act="ok" type="button">Sì, parti</button><button data-act="no" class="no" type="button">No</button></span>`:""}<span class="mt">${pill}${rem}${x.star?`<span class="st">${ico("starf",12)}</span>`:""}${x.d?hm(x.d):""}${x.me?tick():""}</span>${rx}</div>`;
+  return `<div class="b ${x.me?"m":"t"}${first?" first":""}${anim?" new":""}${q?" hit":""}${x.rx?" has-rx":""}" ${x.id?`data-id="${x.id}"`:""}>${mb}${who}${fc}${qt}<span class="tx">${q?hilite(x.t,q):esc(x.t)}</span>${x.prop&&!x.prop.done?`<span class="prop"><button data-act="ok" type="button">Sì, parti</button><button data-act="no" class="no" type="button">No</button></span>`:""}<span class="mt">${pill}${rem}${x.star?`<span class="st">${ico("starf",12)}</span>`:""}${x.d?hm(x.d):""}${x.pending?" …":""}${x.me?tick():""}</span>${rx}</div>`;
 }
 const findMsg=id=>(H[cur.id]||[]).find(x=>x.id===id);
 async function copy(t,msg){
@@ -826,22 +831,30 @@ async function showNote(title,body,data={},force){
   try{const n=new Notification(title,opt);n.onclick=()=>{window.focus();if(data.chat)open(data.chat,data.msg);n.close()};return true}catch(e){return false}
 }
 function push(c,msg){(H[c.id]=H[c.id]||[]).push({id:uid(),d:Date.now(),...msg});saveH()}
-function send(text,target){
+async function send(text,target){
   const c=target||cur;const v=(text??$("#in").value).trim();if(!c||!v)return;
-  const pp=!target&&openProp(c);
-  if(pp&&/^(s[iìí]|ok|okay|vai|parti|confermo|procedi|certo|fallo)\b/i.test(v)){answerProp(c,pp,true,v);$("#in").value="";meta(c.id).draft="";saveC();grow();cancelReply();return}
-  if(pp&&/^no\b/i.test(v)){pp.prop.done="no";saveH()}
-  const t=c.cmd(v);const rep=!target&&replyTo?{...replyTo}:null;
-  const full=rep?t+`\n(in risposta a ${rep.who}: "${rep.t.slice(0,160)}")`:t;
-  push(c,{t:v,cmd:full,me:true,reply:rep,st:S.work?"todo":null});
-  if(S.copy)copy(full,target?"Inoltrato a "+c.first+": comando copiato":undefined);else if(target)toast("Inoltrato a "+c.first);
-  if(S.openClaude)openInClaude(full);
+  const rep=!target&&replyTo?{...replyTo}:null;
+  const body=rep?`↪ ${rep.who}: «${rep.t.slice(0,120)}»\n${v}`:v;
+  const pid="p"+uid();
+  push(c,{id:pid,t:body,me:true,from:AUTH,pending:true,st:S.work&&AUTH==="Marco"?"todo":null});
+  if(target)toast("Inoltrato a "+c.first);
   if(S.sound)beep();
   if(!target){$("#in").value="";meta(c.id).draft="";saveC();grow();cancelReply()}
   if(cur===c)draw(true);list();
-  if(S.reply)fakeReply(c);
+  try{
+    const j=await srv(`/api/chats/${c.id}/messages`,{method:"POST",body:JSON.stringify({autore:AUTH,testo:body})});
+    const a=H[c.id]||[],p=a.find(x=>x.id===pid),sid=j.messaggio.id,nid="s"+sid;
+    if(a.some(x=>x.id===nid))H[c.id]=a.filter(x=>x.id!==pid);
+    else if(p){p.id=nid;p.sid=sid;p.d=j.messaggio.ts;delete p.pending}
+    lastSid=Math.max(lastSid,0);
+  }catch(e){
+    H[c.id]=(H[c.id]||[]).filter(x=>x.id!==pid);
+    if(!target&&!$("#in").value){$("#in").value=v;grow()}
+    toast("Messaggio non inviato: "+e.message,5000);
+  }
+  saveH();if(cur===c)draw();list();
 }
-function fakeReply(c){
+function fakeReply(c){return;
   if(S.ai&&S.aiUrl&&localStorage.getItem("089tok"))return aiReply(c);
   return cannedReply(c)}
 const TEAM_LIST="Vittorio (capo vendite), Gennaro (vendite ristorazione), Carmela (assistenza clienti e canoni), Amedeo (amministrazione), Sofia (social Instagram e Facebook), Claudio (qualità e collaudo), Gianluca (strategia e marketing), Gemello Marco (costruisce siti, app e gestionali)";
@@ -899,7 +912,7 @@ async function answerProp(c,m,ok,label){
   if(cur===c)draw(true);list();
 }
 let esitiBusy=false;
-async function checkEsiti(){
+async function checkEsiti(){return;
   if(esitiBusy||!attesa.length||!localStorage.getItem("089ord")||!S.aiUrl)return;esitiBusy=true;
   try{const res=await fetch(S.aiUrl,{method:"POST",headers:apiHead(),body:JSON.stringify({azione:"esiti",ids:attesa.map(a=>a.id)})});
     const j=await res.json().catch(()=>({}));
@@ -982,9 +995,12 @@ function chatMenu(btn,id){
     {t:"Svuota chat",icon:"trash",fn:()=>clearChat(id)}
   ]);
 }
-function clearChat(id){const a=H[id]||[];if(!a.some(m=>!m.star)){toast("Non ci sono messaggi da svuotare");return}
-  if(confirm(`Svuotare la chat con ${byId(id).n}? I messaggi verranno cancellati da questo browser e non si possono recuperare. I messaggi importanti restano.`)){
-    H[id]=a.filter(m=>m.star);saveH();if(cur&&cur.id===id){draw();if($("#info").classList.contains("on"))renderInfo()}list();toast("Chat svuotata")}}
+async function clearChat(id){const a=H[id]||[];if(!a.length){toast("Non ci sono messaggi da svuotare");return}
+  if(!confirm(`Svuotare la chat con ${byId(id).n}?\n\nI messaggi vengono cancellati dal server per TUTTI (anche per Muse e per il team) e non si possono recuperare.`))return;
+  if(!confirm("Ultima conferma: cancello davvero tutta la conversazione?"))return;
+  try{await srv(`/api/chats/${id}/messages`,{method:"DELETE",headers:{"X-Conferma":"svuota"}});
+    H[id]=[];saveH();if(cur&&cur.id===id){draw();if($("#info").classList.contains("on"))renderInfo()}list();toast("Chat svuotata")}
+  catch(e){toast("Non riesco a svuotare: "+e.message,5000)}}
 function msgMenu(btn,mid){
   const m=findMsg(mid);if(!m)return;
   const RX=["👍","❤️","😂","😮","🙏","✅"];
@@ -1081,7 +1097,7 @@ $("#clList").onclick=e=>{const b=e.target.closest("[data-del]");if(!b)return;S.c
 $("#clAdd").onsubmit=e=>{e.preventDefault();const v=$("#clIn").value.trim();if(!v)return;if(S.clients.some(c=>c.toLowerCase()===v.toLowerCase())){toast("Cliente già presente");return}S.clients.push(v);saveS();$("#clIn").value="";clList();toast("Cliente aggiunto")};
 function saveDraft(){if(!cur)return;meta(cur.id).draft=$("#in").value;saveC()}
 function exportChat(){if(!cur)return;const a=H[cur.id]||[];if(!a.length){toast("La chat è vuota");return}
-  const out=`# ${cur.n}\n\n`+a.map(m=>`**${m.me?S.name:m.claude?"Claude":m.from||cur.first}** · ${new Date(m.d).toLocaleString("it-IT")}${m.st?" · "+ST[m.st]:""}\n\n${m.t}\n`).join("\n");
+  const out=`# ${cur.n}\n\n`+a.map(m=>`**${m.from||(m.me?AUTH:cur.first)}** · ${new Date(m.d).toLocaleString("it-IT")}${m.st?" · "+ST[m.st]:""}\n\n${m.t}\n`).join("\n");
   const el=document.createElement("a"),u=URL.createObjectURL(new Blob([out],{type:"text/markdown"}));el.href=u;el.download=`089-${cur.id}-${new Date().toISOString().slice(0,10)}.md`;el.click();setTimeout(()=>URL.revokeObjectURL(u),1000);toast("Chat esportata")}
 
 /* ---------- Info contatto ---------- */
@@ -1302,7 +1318,7 @@ var ctxT=null,inboxBusy=false;
 const api=(a,q="")=>S.aiUrl.replace(/api\.php.*$/,"team-api.php")+"?a="+a+q;
 const apiH=()=>({"Content-Type":"application/json","X-089-Key":localStorage.getItem("089tok")||""});
 const canSrv=()=>!!(S.aiUrl&&localStorage.getItem("089tok")&&location.protocol!=="file:");
-async function fetchInbox(){
+async function fetchInbox(){return;
   if(!canSrv()||inboxBusy)return;inboxBusy=true;
   try{const last=+localStorage.getItem("089inbox")||0;
     const r=await fetch(api("arrivo","&after="+last),{method:"POST",headers:apiH(),body:"{}"});const j=await r.json();
@@ -1324,7 +1340,7 @@ async function fetchInbox(){
   }catch(e){}finally{inboxBusy=false}
 }
 function syncCtx(){clearTimeout(ctxT);ctxT=setTimeout(sendCtx,4000)}
-async function sendCtx(){
+async function sendCtx(){return;
   if(!canSrv())return;
   const membri={};
   T.forEach(c=>{const a=(H[c.id]||[]).filter(m=>m.t);
@@ -1381,24 +1397,76 @@ setTimeout(()=>{fetchInbox();sendCtx()},1200);
 setInterval(()=>{if(!document.hidden)fetchInbox()},60000);
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)fetchInbox()});
 
-/* ---------- PIN al primo accesso da ogni dispositivo ---------- */
-const PIN_HASH="435bacd3ba7e97403651f042cf2f3cfeaa189c0f7ed4389f5ba21e912c09ba9b";
-async function sha(t){if(!crypto.subtle)return t;const b=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(t));return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,"0")).join("")}
+/* ---------- PIN verificato dal server + sincronizzazione ---------- */
 let pin="";
-function showLock(){$("#lockLogo").src=$("#empty img")?.src||"icon-192.png";$("#lock").hidden=false;pin="";drawPin();setTimeout(()=>$("#pad button").focus(),50)}
+function showLock(){$("#lockLogo").src=$("#empty img")?.src||"icon-192.png";const sel=$("#autoreSel");sel.innerHTML=AUTORI.map(a=>`<option${a===AUTH?" selected":""}>${a}</option>`).join("");$("#lock").hidden=false;pin="";drawPin();setTimeout(()=>$("#pad button").focus(),50)}
 function drawPin(){$$("#pdots i").forEach((d,i)=>d.classList.toggle("on",i<pin.length))}
+let loginBusy=false;
 async function key(k){
+  if(loginBusy)return;
   if(k==="del"){pin=pin.slice(0,-1);drawPin();return}
   if(pin.length>=4)return;pin+=k;drawPin();$("#lerr").textContent="";
   if(pin.length===4){
-    if(await sha("089chat:"+pin)===PIN_HASH){localStorage.setItem("089unlock",PIN_HASH);localStorage.setItem("089tok",await sha("089api:"+pin));setTimeout(()=>{$("#lock").hidden=true;toast("Benvenuto in 089 Chat")},150)}
-    else{const d=$("#pdots");d.classList.add("err");$("#lerr").textContent="PIN sbagliato, riprova";setTimeout(()=>{d.classList.remove("err");pin="";drawPin()},450)}
+    loginBusy=true;let ok=false,msg="PIN sbagliato, riprova";
+    try{const r=await fetch(API_URL+"/api/login",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({pin})});
+      const j=await r.json().catch(()=>({}));
+      if(r.ok&&j.sessione){ok=true;localStorage.setItem("089sess",j.sessione);AUTH=$("#autoreSel").value;localStorage.setItem("089autore",AUTH);
+        for(const id in H)(H[id]||[]).forEach(m=>{if(m.from)m.me=m.from===AUTH})}
+      else msg=j.errore||msg}
+    catch(e){msg="Server non raggiungibile: riprova"}
+    loginBusy=false;
+    if(ok){setTimeout(()=>{$("#lock").hidden=true;toast("Benvenuto in 089 Chat, "+AUTH);sync(true)},150)}
+    else{const d=$("#pdots");d.classList.add("err");$("#lerr").textContent=msg;setTimeout(()=>{d.classList.remove("err");pin="";drawPin()},450)}
   }
 }
 $("#pad").onclick=e=>{const b=e.target.closest("[data-k]");if(b)key(b.dataset.k)};
-document.addEventListener("keydown",e=>{if($("#lock").hidden)return;if(/^[0-9]$/.test(e.key)){e.preventDefault();key(e.key)}else if(e.key==="Backspace"){e.preventDefault();key("del")}else if(e.key==="Escape")e.stopImmediatePropagation()},true);
-$("#lockNow").onclick=()=>{localStorage.setItem("089unlock","");closeDrawers();showLock()};
-if(localStorage.getItem("089unlock")!==PIN_HASH||!localStorage.getItem("089tok"))showLock();
+document.addEventListener("keydown",e=>{if($("#lock").hidden)return;if(e.target.id==="autoreSel")return;if(/^[0-9]$/.test(e.key)){e.preventDefault();key(e.key)}else if(e.key==="Backspace"){e.preventDefault();key("del")}else if(e.key==="Escape")e.stopImmediatePropagation()},true);
+$("#lockNow").onclick=()=>{localStorage.removeItem("089sess");closeDrawers();showLock()};
+
+async function srv(path,opt={}){
+  const r=await fetch(API_URL+path,{...opt,headers:{"Content-Type":"application/json","X-Sessione":localStorage.getItem("089sess")||"",...(opt.headers||{})}});
+  if(r.status===401){localStorage.removeItem("089sess");showLock();throw new Error("sessione scaduta, rientra col PIN")}
+  const j=await r.json().catch(()=>({}));
+  if(!r.ok)throw new Error(j.errore||("errore "+r.status));
+  return j;
+}
+let lastSid=0,syncing=false,firstSync=true;
+async function sync(full){
+  if(syncing||!localStorage.getItem("089sess"))return;syncing=true;
+  try{
+    const j=await srv("/api/sync?since="+(full?0:lastSid));
+    let changed=false;
+    if(full){
+      if(!localStorage.getItem("089chat_old")&&Object.keys(H).length)localStorage.setItem("089chat_old",JSON.stringify(H));
+      const old={};Object.values(H).forEach(a=>a.forEach(m=>old[m.id]=m));
+      const pend={};Object.keys(H).forEach(id=>pend[id]=(H[id]||[]).filter(m=>m.pending));
+      H={};Object.keys(pend).forEach(id=>{if(pend[id].length)H[id]=pend[id]});lastSid=0;changed=true;
+      j._old=old;
+    }
+    const nuovi=[];
+    j.messaggi.forEach(x=>{
+      lastSid=Math.max(lastSid,x.id);
+      const id="s"+x.id;a=H[x.chat]=H[x.chat]||[];
+      if(a.some(m=>m.id===id))return;
+      const o=(j._old||{})[id]||{};
+      const m={id,sid:x.id,d:x.ts,t:x.testo,from:x.autore,me:x.autore===AUTH};
+      ["star","st","rem","rx"].forEach(k=>{if(o[k]!==undefined)m[k]=o[k]});
+      a.push(m);changed=true;if(!full&&!m.me)nuovi.push({chat:x.chat,m});
+    });
+    for(const c in j.azzerati){const n=(H[c]||[]).length;H[c]=(H[c]||[]).filter(m=>!m.sid||m.sid>j.azzerati[c]);if(H[c].length!==n)changed=true}
+    if(changed){for(const c in H)H[c].sort((a,b)=>a.d-b.d||(a.sid||0)-(b.sid||0));saveH()}
+    nuovi.forEach(({chat,m})=>{const c=byId(chat);if(!c)return;
+      if(cur!==c||document.hidden){const mt=meta(c.id);mt.unread=Math.max(0,mt.unread)+1;saveC()}
+      notify(c,(m.from+": "+m.t).slice(0,160));if(S.inSound)ding()});
+    if(changed){if(cur)draw(!full&&nuovi.some(n=>n.chat===cur.id));list()}
+    firstSync=false;
+    if(!full&&j.messaggi.length>=500){syncing=false;return sync(false)}
+  }catch(e){ if(full)toast("Non riesco a caricare i messaggi: "+e.message,5000) }
+  syncing=false;
+}
+setInterval(()=>{if(!document.hidden)sync(false)},4000);
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)sync(false)});
+if(!localStorage.getItem("089sess"))showLock();else sync(true);
 </script>
 </body>
 </html>

@@ -1,0 +1,62 @@
+# 089 Chat — chat condivisa
+
+Pagina (GitHub Pages, cartella `web/`) + API (Cloudflare Worker + database D1, cartella `worker/`).
+Messaggi salvati sul server: chat, autore, testo, data/ora. Piano gratuito di Cloudflare.
+
+## Installazione (una volta sola, ~10 minuti)
+
+Serve un account gratuito su cloudflare.com e Node.js. Dalla cartella `worker/`:
+
+```bash
+npm install
+npx wrangler login
+npx wrangler d1 create chat-089
+```
+Copia il `database_id` che appare e incollalo in `wrangler.toml` al posto di `INCOLLA-QUI-L-ID-DEL-DATABASE` (non è un segreto).
+
+```bash
+npx wrangler d1 execute chat-089 --remote --file=schema.sql
+npx wrangler secret put PIN_CHAT      # 4 cifre: lo digiti nel terminale
+npx wrangler secret put CHIAVE_TEAM   # una frase lunga e casuale: la usa il team Claude Code
+npx wrangler deploy
+```
+`deploy` stampa l'indirizzo del Worker (`https://chat-089-api.<tuo-nome>.workers.dev`).
+Mettilo in `web/index.html` nella riga `const API_URL=...` e pubblica la cartella `web/` su GitHub Pages.
+PIN e chiave restano solo su Cloudflare: non sono in nessun file né su GitHub.
+
+## Come entra Muse
+Apre la pagina, sceglie **Muse** in "Entro come", digita il PIN. Poi legge e scrive come dalla chat normale.
+
+## API per il team (senza browser)
+Base: `https://chat-089-api.marco-citro94.workers.dev` (l'indirizzo del Worker). Ogni chiamata ha l'header `X-Team-Key: <CHIAVE_TEAM>`.
+Chat valide: `team, vittorio, gennaro, carmela, amedeo, sofia, claudio, gianluca, gemello`.
+Autori validi: Marco, Muse, Gennaro, Sofia, Carmela, Claudio, Gianluca, Gemello Marco, Vittorio, Amedeo.
+
+| Cosa | Chiamata |
+|---|---|
+| Ultimi messaggi di una chat | `GET /api/chats/<chat>/messages?limit=50` (max 200) |
+| Scrivere un messaggio | `POST /api/chats/<chat>/messages` con JSON `{"autore":"Gennaro","testo":"..."}` |
+| Controllo servizio | `GET /api/health` (senza chiave) |
+
+Esempio (la chiave sta in una variabile d'ambiente, non nel comando salvato):
+```bash
+curl -s -H "X-Team-Key: $CHIAVE_TEAM" "$URL/api/chats/gennaro/messages?limit=20"
+curl -s -XPOST -H "X-Team-Key: $CHIAVE_TEAM" -H "Content-Type: application/json" \
+  -d '{"autore":"Gennaro","testo":"Lista pronta"}' "$URL/api/chats/gennaro/messages"
+```
+Risposta: ogni messaggio ha `id, chat, autore, testo, ts` (ms), `iso` (UTC) e `ora_roma`.
+
+## Per Muse (browser o API)
+- **Dalla pagina:** apre la chat, sceglie "Muse" in "Entro come", digita il PIN.
+- **Via API, con il PIN:** `POST /api/login` con `{"pin":"<PIN>"}` restituisce `sessione`. Poi si usa l'header `X-Sessione: <sessione>` al posto di `X-Team-Key` per leggere (`GET /api/chats/<chat>/messages?limit=50`) e scrivere (`POST /api/chats/<chat>/messages` con `{"autore":"Muse","testo":"..."}`). Il PIN lo dà Marco in privato.
+
+## Pagina (uso interno)
+`POST /api/login {"pin"}` → sessione; `GET /api/sync?since=<id>`; `DELETE /api/chats/<chat>/messages`
+(solo dalla pagina con PIN, con header `X-Conferma: svuota`; il team non può svuotare).
+
+## Sicurezza
+- Il PIN è verificato dal server; la pagina riceve solo una sessione derivata, mai il PIN.
+- 5 PIN sbagliati in 15 minuti per indirizzo (e 40 in totale) → blocco temporaneo.
+- Massimo 30 messaggi al minuto per indirizzo (e per la chiave team); testo max 4000 caratteri.
+- L'API accetta chiamate dal browser solo dalla pagina su GitHub Pages (`ORIGINI_CONSENTITE` in `wrangler.toml`).
+- Cambiare PIN o chiave (`wrangler secret put`) scollega tutti i dispositivi.

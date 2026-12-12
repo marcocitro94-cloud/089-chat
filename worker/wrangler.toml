@@ -1,0 +1,12 @@
+name = "chat-089-api"
+main = "src/index.js"
+compatibility_date = "2025-01-01"
+
+[vars]
+# Pagine autorizzate a chiamare l'API (non è un segreto)
+ORIGINI_CONSENTITE = "https://marcocitro94-cloud.github.io"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "chat-089"
+database_id = "e2fef345-1134-4f7c-a39f-145dab8f50d0"
