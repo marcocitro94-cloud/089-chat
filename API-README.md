@@ -70,3 +70,10 @@ La chiave del team si legge da `~/.089chat-key`; il file di stato è `~/.089chat
 node lettore/lettore.mjs          # resta acceso, Ctrl+C per fermarlo
 node lettore/lettore.mjs --prova  # mostra la risposta senza scriverla in chat
 ```
+
+### Modalità brainstorming (solo nel gruppo "Tutto il team")
+- **Avvio:** solo Marco, scrivendo ad esempio «facciamo brainstorming su <tema>» oppure `/brainstorming <tema>`.
+- **Proposta:** Muse o un componente del team possono solo *proporlo* («Propongo un brainstorming su <tema>: Marco, lo avvio?»). Parte quando Marco risponde «sì» entro 30 minuti.
+- **Durante:** a ogni messaggio di Marco o di Muse rispondono 2-3 componenti diversi con idee brevi. Gianluca modera. Nessuna azione viene eseguita.
+- **Chiusura:** Marco scrive «basta brainstorming»; si chiude da solo dopo 10 turni o 45 minuti. Gianluca posta un riepilogo con idee, scelte per Marco e prossimi passi.
+- **Freno anti-ciclo:** se Muse continua a rispondere senza Marco, il team si ferma dopo 12 messaggi.

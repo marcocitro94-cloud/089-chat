@@ -1,12 +1,12 @@
 #!/usr/bin/env node
 // 089 Chat - lettore del team.
-// Controlla la chat ogni pochi secondi. Quando MARCO scrive, fa rispondere il componente giusto
+// Controlla la chat ogni pochi secondi. Quando MARCO scrive (o Muse nel gruppo), fa rispondere il componente giusto
 // (una risposta di testo generata con Claude Code, senza strumenti: non esegue lavori né comandi).
-// Non contiene segreti: la chiave del team si legge da ~/.089chat-key (o dalla variabile CHIAVE_TEAM).
+// Modalità BRAINSTORMING nel gruppo "Tutto il team" (vedi README). Non contiene segreti:
+// la chiave del team si legge da ~/.089chat-key (o dalla variabile CHIAVE_TEAM).
 //
 // Uso:   node lettore.mjs            (resta acceso, Ctrl+C per fermarlo)
-//        node lettore.mjs --prova    (non scrive in chat: mostra solo cosa risponderebbe all'ultimo messaggio di Marco)
-//        node lettore.mjs --una      (un solo giro e poi esce)
+//        node lettore.mjs --prova    (non scrive in chat: mostra solo cosa risponderebbe all'ultimo messaggio)
 import { readFileSync, writeFileSync, existsSync, mkdtempSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
@@ -18,12 +18,12 @@ const STATO = join(homedir(), ".089chat-lettore.json");
 const MODELLO = process.env.MODELLO || "claude-sonnet-5-5";
 const PAUSA_MS = 8000;
 const MAX_RISPOSTE_AL_MINUTO = 6;
+const BRAIN_MAX_TURNI = 10; // turni di brainstorming prima della chiusura automatica
+const BRAIN_MAX_MINUTI = 45;
 const PROVA = process.argv.includes("--prova");
-const UNA = process.argv.includes("--una");
 
 if (!CHIAVE) { console.error("Manca la chiave del team (~/.089chat-key)."); process.exit(1); }
 
-// chat -> chi risponde (file del componente in ~/.claude/agents) e ruolo in una riga
 const MEMBRI = {
   gennaro: ["Gennaro", "gennaro-digitale", "vendite per la ristorazione"],
   carmela: ["Carmela", "carmela-digitale", "assistenza clienti, canoni, incassi e amministrazione"],
@@ -35,6 +35,19 @@ const MEMBRI = {
   gemello: ["Gemello Marco", "gemello-marco", "costruisce siti, app e gestionali"],
 };
 const GRUPPO = ["Gennaro", "Carmela", "Sofia", "Claudio", "Gianluca", "Gemello Marco"];
+const ruolo = (n) => Object.values(MEMBRI).find((x) => x[0] === n)[2];
+
+// --- Brainstorming: come si attiva e si chiude ---
+// Solo Marco lo avvia ("facciamo brainstorming su ..." oppure "/brainstorming ...") o conferma una proposta ("sì").
+// Il team e Muse possono solo PROPORLO ("Propongo un brainstorming su ...: Marco, lo avvio?").
+const RE_AVVIA = /(^\s*\/brain\s?storming|\b(facciamo|facciamone|avvia\w*|attiva\w*|iniziamo|inizia|apri\w*|partiamo con|fate|fai)\b.{0,40}brain\s?storming)/i;
+const RE_STOP = /\b(basta|stop|chiud\w*|finisc\w*|termin\w*|conclud\w*)\b.{0,40}brain\s?storming|brain\s?storming.{0,30}\b(basta|stop|finito|chiuso|concluso)\b/i;
+const RE_SI = /^\s*(s[iìí]|ok|okay|vai|va bene|parti|partiamo|confermo|certo)\b/i;
+const RE_PROPONI = /propongo[^.\n]{0,40}brain\s?storming\s+(?:su|sul|sulla|sui|sulle|per|riguardo(?: a)?)\s+([^:\n?]{3,120})/i;
+const temaDa = (t) => {
+  const m = t.match(/brain\s?storming\s+(?:su|sul|sulla|sui|sulle|per|riguardo(?: a)?)\s+(.+)/i);
+  return ((m ? m[1] : t.replace(/\/?brain\s?storming/ig, "")).replace(/^[\s:,-]+/, "").trim().slice(0, 200)) || "tema libero";
+};
 
 const intest = { "X-Team-Key": CHIAVE, "Content-Type": "application/json" };
 const api = async (p, opt = {}) => {
@@ -43,12 +56,16 @@ const api = async (p, opt = {}) => {
   if (!r.ok) throw new Error(`${p}: ${j.errore || r.status}`);
   return j;
 };
+const posta = async (chat, autore, testo) => {
+  testo = String(testo).slice(0, 1500);
+  if (PROVA) { console.log(`[PROVA] ${chat} -> ${autore}: ${testo}\n`); return; }
+  await api(`/api/chats/${chat}/messages`, { method: "POST", body: JSON.stringify({ autore, testo }) });
+  console.log(new Date().toLocaleTimeString("it-IT"), `${chat}: ${autore} ha scritto`);
+};
 
 function persona(file) {
-  try {
-    const t = readFileSync(join(homedir(), ".claude", "agents", file + ".md"), "utf8").replace(/^---[\s\S]*?---\s*/, "");
-    return t.slice(0, 5000);
-  } catch { return ""; }
+  try { return readFileSync(join(homedir(), ".claude", "agents", file + ".md"), "utf8").replace(/^---[\s\S]*?---\s*/, "").slice(0, 5000); }
+  catch { return ""; }
 }
 
 const REGOLE = `Stai rispondendo in una chat interna (stile WhatsApp) a Marco Citro di 089 Informatica.
@@ -71,11 +88,78 @@ function chiediAClaude(system, prompt) {
   });
 }
 
+// --- stato (su file): ultimo id letto, brainstorming in corso, proposta in attesa ---
+let ST = { last: 0, brain: null, proposta: null };
+const leggiStato = () => { try { return JSON.parse(readFileSync(STATO, "utf8")); } catch { return null; } };
+const salva = () => { if (!PROVA) writeFileSync(STATO, JSON.stringify({ last: ST.last, brain: ST.brain, proposta: ST.proposta }), { mode: 0o600 }); };
+const recenti = [];
+
+const storiaDi = async (chat, n) => (await api(`/api/chats/${chat}/messages?limit=${n}`)).messaggi;
+const comeTesto = (ms) => ms.map((m) => `${m.autore}: ${m.testo}`).join("\n");
+
+// --- brainstorming ---
+async function avviaBrain(tema) {
+  ST.brain = { tema, turni: 0, inizio: Date.now() };
+  ST.proposta = null; salva();
+  await posta("team", "Gianluca", `🧠 Brainstorming avviato su: ${tema}.\nRegole: idee brevi e concrete, niente critiche subito, nessuna azione finché Marco non decide. Marco e Muse scrivete le vostre idee; Marco scrive «basta brainstorming» per chiudere.`);
+  await turnoBrain({ autore: "Marco", testo: `Tema del brainstorming: ${tema}` });
+}
+
+async function turnoBrain(ultimo) {
+  const b = ST.brain;
+  if (b.turni >= BRAIN_MAX_TURNI || Date.now() - b.inizio > BRAIN_MAX_MINUTI * 60000) return chiudiBrain("limite raggiunto");
+  const ms = await storiaDi("team", 20);
+  if (ultimo.autore === "Muse") { // anti-ciclo
+    const iM = ms.map((m) => m.autore).lastIndexOf("Marco");
+    if (ms.length - 1 - iM >= 12) { console.log("Scambio con Muse già lungo: aspetto Marco."); return; }
+  }
+  const system = `${REGOLE}\n\nSIETE IN BRAINSTORMING DI GRUPPO sul tema: «${b.tema}».
+Partecipano Marco, Muse (assistente esterno) e il team 089: ${GRUPPO.map((n) => `${n} (${ruolo(n)})`).join("; ")}.
+Scrivi i contributi di 2 o 3 componenti DIVERSI, ognuno dal proprio punto di vista e ruolo, 1-3 frasi a testa. Idee concrete e diverse tra loro, che possono costruire sulle idee già dette da Marco e Muse. Nessuna promessa di azioni fatte.
+Rispondi SOLO con JSON valido, senza altro testo: [{"autore":"Nome","testo":"..."}], con "autore" scelto tra: ${GRUPPO.join(", ")}.`;
+  const r = await chiediAClaude(system, `Conversazione recente:\n${comeTesto(ms)}\n\nScrivi il prossimo giro di idee (l'ultimo messaggio è di ${ultimo.autore}).`);
+  let arr = [];
+  try { arr = JSON.parse(r.slice(r.indexOf("["), r.lastIndexOf("]") + 1)); } catch {}
+  arr = arr.filter((x) => x && GRUPPO.includes(x.autore) && typeof x.testo === "string" && x.testo.trim()).slice(0, 3);
+  if (!arr.length) arr = [{ autore: "Gianluca", testo: r.slice(0, 600) }];
+  for (const x of arr) await posta("team", x.autore, x.testo.trim());
+  b.turni++; salva();
+}
+
+async function chiudiBrain(motivo) {
+  const b = ST.brain; ST.brain = null; salva();
+  const ms = await storiaDi("team", 40);
+  const system = `${REGOLE}\n\nIl brainstorming sul tema «${b.tema}» è finito (${motivo}). Scrivi il riepilogo in italiano, massimo 8 righe: le idee principali, le scelte che spettano a Marco, i prossimi passi che proporresti. Non dire che hai fatto cose: sono solo proposte.`;
+  let r;
+  try { r = await chiediAClaude(system, `Conversazione:\n${comeTesto(ms)}\n\nScrivi il riepilogo.`); } catch { r = "Non sono riuscito a preparare il riepilogo: rileggete la conversazione qui sopra."; }
+  await posta("team", "Gianluca", `🧠 Brainstorming chiuso. Riepilogo:\n${r}`);
+}
+
+// Gestisce i messaggi del gruppo legati al brainstorming. Ritorna true se il messaggio è stato gestito qui.
+async function brainstorming(m) {
+  const t = m.testo;
+  if (m.autore === "Marco") {
+    if (ST.brain && RE_STOP.test(t)) { await chiudiBrain("chiuso da Marco"); return true; }
+    if (!ST.brain && RE_AVVIA.test(t)) { await avviaBrain(temaDa(t)); return true; }
+    if (!ST.brain && ST.proposta && Date.now() - ST.proposta.ts < 30 * 60000 && RE_SI.test(t)) { await avviaBrain(ST.proposta.tema); return true; }
+  }
+  if (m.autore === "Muse" && !ST.brain) {
+    const p = t.match(RE_PROPONI);
+    if (p) {
+      ST.proposta = { tema: p[1].trim(), ts: Date.now() }; salva();
+      await posta("team", "Gianluca", `Muse propone un brainstorming su «${ST.proposta.tema}». Marco, lo avvio? Rispondi «sì» (oppure ignora).`);
+      return true;
+    }
+  }
+  if (ST.brain) { await turnoBrain(m); return true; }
+  return false;
+}
+
+// --- risposta normale ---
 async function rispondi(chat, ultimo) {
-  const { messaggi } = await api(`/api/chats/${chat}/messages?limit=12`);
-  const storia = messaggi.map((m) => `${m.autore}: ${m.testo}`).join("\n");
-  // Anti-ciclo: se l'ultimo messaggio è di Muse e dopo l'ultimo di Marco ci sono già 4 messaggi di altri, non rispondere
-  if (ultimo.autore === "Muse") {
+  const messaggi = await storiaDi(chat, 12);
+  const storia = comeTesto(messaggi);
+  if (ultimo.autore === "Muse") { // anti-ciclo
     const iM = messaggi.map((m) => m.autore).lastIndexOf("Marco");
     if (messaggi.length - 1 - iM >= 4) { console.log("Scambio con Muse già lungo: aspetto un messaggio di Marco."); return; }
   }
@@ -83,12 +167,15 @@ async function rispondi(chat, ultimo) {
   let autore, testo;
   if (chat === "team") {
     const system = `${REGOLE}\n\nÈ la chat di tutto il team. Scegli UN solo componente che risponde, il più adatto:\n` +
-      GRUPPO.map((n) => { const m = Object.values(MEMBRI).find((x) => x[0] === n); return `- ${n}: ${m[2]}`; }).join("\n") +
+      GRUPPO.map((n) => `- ${n}: ${ruolo(n)}`).join("\n") +
+      `\nSe pensi che il tema meriti un brainstorming di gruppo, puoi PROPORLO con la frase esatta «Propongo un brainstorming su <tema>: Marco, lo avvio?». Non avviarlo mai da solo: lo decide Marco.` +
       `\nFormato obbligatorio della risposta: "Nome: testo", con Nome uno tra: ${GRUPPO.join(", ")}.`;
     const r = await chiediAClaude(system, `Conversazione recente:\n${storia}\n\nScrivi la risposta al messaggio più recente (di ${a0}).`);
     const m = r.match(/^\s*(Gennaro|Carmela|Sofia|Claudio|Gianluca|Gemello Marco)\s*:\s*([\s\S]+)$/);
     autore = m ? m[1] : "Gemello Marco";
     testo = (m ? m[2] : r).trim();
+    const p = testo.match(RE_PROPONI);
+    if (p) { ST.proposta = { tema: p[1].trim(), ts: Date.now() }; salva(); }
   } else {
     const info = MEMBRI[chat];
     if (!info) return;
@@ -96,48 +183,44 @@ async function rispondi(chat, ultimo) {
     const system = `${REGOLE}\n\nSei ${info[0]} (${info[2]}). Il tuo carattere e i tuoi compiti, dal tuo manuale:\n${persona(info[1])}`;
     testo = await chiediAClaude(system, `Conversazione recente:\n${storia}\n\nScrivi la risposta al messaggio più recente (di ${a0}).`);
   }
-  testo = testo.slice(0, 1500);
-  if (PROVA) { console.log(`[PROVA] ${chat} -> ${autore}: ${testo}\n`); return; }
-  await api(`/api/chats/${chat}/messages`, { method: "POST", body: JSON.stringify({ autore, testo }) });
-  console.log(new Date().toLocaleTimeString("it-IT"), `${chat}: ${autore} ha risposto`);
+  await posta(chat, autore, testo);
 }
 
-const leggiStato = () => { try { return JSON.parse(readFileSync(STATO, "utf8")); } catch { return null; } };
-const scriviStato = (last) => writeFileSync(STATO, JSON.stringify({ last }), { mode: 0o600 });
-
-async function giro(stato) {
-  const j = await api(`/api/sync?since=${stato.last}`);
+async function giro() {
+  const j = await api(`/api/sync?since=${ST.last}`);
   const nuovi = j.messaggi;
   if (!nuovi.length) return;
-  stato.last = Math.max(...nuovi.map((m) => m.id));
-  if (!PROVA) scriviStato(stato.last);
-  // un solo messaggio di Marco per chat per giro (l'ultimo); gli altri autori non fanno partire risposte
+  ST.last = Math.max(...nuovi.map((m) => m.id)); salva();
+  // un solo messaggio per chat per giro (l'ultimo); gli altri autori non fanno partire risposte
   const perChat = {};
   nuovi.filter((m) => m.autore === "Marco" || (m.autore === "Muse" && m.chat === "team")).forEach((m) => (perChat[m.chat] = m));
   for (const [chat, m] of Object.entries(perChat)) {
-    if (stato.recenti.filter((t) => Date.now() - t < 60000).length >= MAX_RISPOSTE_AL_MINUTO) { console.log("Limite risposte al minuto raggiunto: salto", chat); continue; }
-    stato.recenti.push(Date.now());
-    try { await rispondi(chat, m); } catch (e) { console.error("Errore su", chat, "-", e.message); }
+    const ultimiMinuto = recenti.filter((t) => Date.now() - t < 60000).length;
+    if (ultimiMinuto >= MAX_RISPOSTE_AL_MINUTO) { console.log("Limite risposte al minuto raggiunto: salto", chat); continue; }
+    recenti.push(Date.now());
+    try {
+      if (chat === "team" && (await brainstorming(m))) continue;
+      await rispondi(chat, m);
+    } catch (e) { console.error("Errore su", chat, "-", e.message); }
   }
 }
 
 async function main() {
-  let s = leggiStato();
+  const s = leggiStato();
   if (PROVA) {
     const { messaggi } = await api("/api/chats/team/messages?limit=1");
-    s = { last: Math.max(0, (messaggi[0]?.id || 1) - 1) };
-  } else if (!s) {
-    // primo avvio: non rispondere ai messaggi vecchi
+    ST = { ...ST, last: Math.max(0, (messaggi[0]?.id || 1) - 1), ...(s ? { brain: s.brain, proposta: s.proposta } : {}) };
+  } else if (s) {
+    ST = { last: s.last || 0, brain: s.brain || null, proposta: s.proposta || null };
+  } else {
     const j = await api("/api/sync?since=0");
-    s = { last: j.messaggi.length ? Math.max(...j.messaggi.map((m) => m.id)) : 0 };
-    scriviStato(s.last);
-    console.log("Primo avvio: parto dai messaggi nuovi (ultimo id " + s.last + ").");
+    ST.last = j.messaggi.length ? Math.max(...j.messaggi.map((m) => m.id)) : 0; salva();
+    console.log("Primo avvio: parto dai messaggi nuovi (ultimo id " + ST.last + ").");
   }
-  s.recenti = [];
-  console.log("Lettore 089 Chat attivo. Rispondo ai messaggi di Marco (e a quelli di Muse nel gruppo). Ctrl+C per fermarlo.");
+  console.log("Lettore 089 Chat attivo. Rispondo ai messaggi di Marco (e a quelli di Muse nel gruppo)." + (ST.brain ? " Brainstorming in corso: " + ST.brain.tema : "") + " Ctrl+C per fermarlo.");
   do {
-    try { await giro(s); } catch (e) { console.error("Errore:", e.message); }
-    if (UNA || PROVA) break;
+    try { await giro(); } catch (e) { console.error("Errore:", e.message); }
+    if (PROVA) break;
     await new Promise((r) => setTimeout(r, PAUSA_MS));
   } while (true);
 }
