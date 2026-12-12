@@ -60,3 +60,13 @@ Risposta: ogni messaggio ha `id, chat, autore, testo, ts` (ms), `iso` (UTC) e `o
 - Massimo 30 messaggi al minuto per indirizzo (e per la chiave team); testo max 4000 caratteri.
 - L'API accetta chiamate dal browser solo dalla pagina su GitHub Pages (`ORIGINI_CONSENTITE` in `wrangler.toml`).
 - Cambiare PIN o chiave (`wrangler secret put`) scollega tutti i dispositivi.
+
+## Lettore del team (risposte automatiche ai messaggi di Marco)
+`lettore/lettore.mjs`: resta acceso sul Mac, controlla la chat ogni 8 secondi e, quando scrive **Marco**, fa rispondere il componente giusto
+(nelle chat singole quello della chat; in "Tutto il team" ne sceglie uno). Risposta solo testo, senza strumenti: non esegue lavori.
+Usa Claude Code in locale (`claude -p`, modello Sonnet, un messaggio = una chiamata, quindi consuma token). Massimo 6 risposte al minuto.
+La chiave del team si legge da `~/.089chat-key`; il file di stato è `~/.089chat-lettore.json`.
+```bash
+node lettore/lettore.mjs          # resta acceso, Ctrl+C per fermarlo
+node lettore/lettore.mjs --prova  # mostra la risposta senza scriverla in chat
+```
