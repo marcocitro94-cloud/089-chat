@@ -74,6 +74,7 @@ node lettore/lettore.mjs --prova  # mostra la risposta senza scriverla in chat
 ### Modalità brainstorming (solo nel gruppo "Tutto il team")
 - **Avvio:** solo Marco, scrivendo ad esempio «facciamo brainstorming su <tema>» oppure `/brainstorming <tema>`.
 - **Proposta:** Muse o un componente del team possono solo *proporlo* («Propongo un brainstorming su <tema>: Marco, lo avvio?»). Parte quando Marco risponde «sì» entro 30 minuti.
-- **Durante:** a ogni messaggio di Marco o di Muse rispondono 2-3 componenti diversi con idee brevi. Gianluca modera. Nessuna azione viene eseguita.
-- **Chiusura:** Marco scrive «basta brainstorming»; si chiude da solo dopo 10 turni o 45 minuti. Gianluca posta un riepilogo con idee, scelte per Marco e prossimi passi.
-- **Freno anti-ciclo:** se Muse continua a rispondere senza Marco, il team si ferma dopo 12 messaggi.
+- **Limite di messaggi tra IA:** appena parte, Gianluca chiede a Marco il massimo di messaggi tra IA (team + Muse) senza di lui. Marco scrive un numero (es. 20) oppure «ok» (20). Massimo 100.
+- **Durante:** a ogni messaggio di Marco o di Muse rispondono 2-3 componenti diversi con idee brevi; rispondono anche a Muse per nome e la invitano a intervenire. Nessuna azione viene eseguita.
+- **Quando si raggiunge il limite:** il team si ferma. Marco scrive un numero per ripartire con un nuovo limite, qualsiasi messaggio per continuare con lo stesso, oppure «basta brainstorming».
+- **Chiusura:** «basta brainstorming» (o dopo 60 minuti). Gianluca posta un riepilogo con idee, scelte per Marco e prossimi passi.

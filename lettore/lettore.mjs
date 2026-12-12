@@ -18,8 +18,9 @@ const STATO = join(homedir(), ".089chat-lettore.json");
 const MODELLO = process.env.MODELLO || "claude-sonnet-5-5";
 const PAUSA_MS = 8000;
 const MAX_RISPOSTE_AL_MINUTO = 6;
-const BRAIN_MAX_TURNI = 10; // turni di brainstorming prima della chiusura automatica
-const BRAIN_MAX_MINUTI = 45;
+const BRAIN_LIMITE_DEFAULT = 20; // messaggi tra IA senza Marco, se Marco risponde solo "ok"
+const BRAIN_LIMITE_MAX = 100;
+const BRAIN_MAX_MINUTI = 60;
 const PROVA = process.argv.includes("--prova");
 
 if (!CHIAVE) { console.error("Manca la chiave del team (~/.089chat-key)."); process.exit(1); }
@@ -99,28 +100,35 @@ const comeTesto = (ms) => ms.map((m) => `${m.autore}: ${m.testo}`).join("\n");
 
 // --- brainstorming ---
 async function avviaBrain(tema) {
-  ST.brain = { tema, turni: 0, inizio: Date.now() };
+  ST.brain = { tema, fase: "limite", turni: 0, limite: BRAIN_LIMITE_DEFAULT, inizio: Date.now(), fermo: false };
   ST.proposta = null; salva();
-  await posta("team", "Gianluca", `🧠 Brainstorming avviato su: ${tema}.\nRegole: idee brevi e concrete, niente critiche subito, nessuna azione finché Marco non decide. Marco e Muse scrivete le vostre idee; Marco scrive «basta brainstorming» per chiudere.`);
-  await turnoBrain({ autore: "Marco", testo: `Tema del brainstorming: ${tema}` });
+  await posta("team", "Gianluca", `🧠 Brainstorming su: ${tema}.\nPrima di partire, Marco: qual è il MASSIMO di messaggi tra IA (team 089 + Muse) prima che mi fermi ad aspettarti? Scrivi un numero (es. 20), oppure «ok» per ${BRAIN_LIMITE_DEFAULT}. Partecipiamo io, Gennaro, Carmela, Sofia, Claudio, Gemello Marco e Muse.`);
 }
+
+// quanti messaggi di IA ci sono dopo l'ultimo messaggio di Marco
+const messaggiIA = (ms) => ms.length - 1 - ms.map((m) => m.autore).lastIndexOf("Marco");
 
 async function turnoBrain(ultimo) {
   const b = ST.brain;
-  if (b.turni >= BRAIN_MAX_TURNI || Date.now() - b.inizio > BRAIN_MAX_MINUTI * 60000) return chiudiBrain("limite raggiunto");
-  const ms = await storiaDi("team", 20);
-  if (ultimo.autore === "Muse") { // anti-ciclo
-    const iM = ms.map((m) => m.autore).lastIndexOf("Marco");
-    if (ms.length - 1 - iM >= 12) { console.log("Scambio con Muse già lungo: aspetto Marco."); return; }
+  if (Date.now() - b.inizio > BRAIN_MAX_MINUTI * 60000) return chiudiBrain("tempo massimo raggiunto");
+  const ms = await storiaDi("team", 40);
+  const gia = messaggiIA(ms);
+  if (gia >= b.limite) {
+    if (!b.fermo) {
+      b.fermo = true; salva();
+      await posta("team", "Gianluca", `⏸️ Raggiunto il limite di ${b.limite} messaggi tra IA. Mi fermo: Marco, scrivi un numero per ripartire con un nuovo limite, scrivi qualcosa per continuare con lo stesso, oppure «basta brainstorming» per chiudere.`);
+    }
+    return;
   }
+  const restano = b.limite - gia;
   const system = `${REGOLE}\n\nSIETE IN BRAINSTORMING DI GRUPPO sul tema: «${b.tema}».
-Partecipano Marco, Muse (assistente esterno) e il team 089: ${GRUPPO.map((n) => `${n} (${ruolo(n)})`).join("; ")}.
-Scrivi i contributi di 2 o 3 componenti DIVERSI, ognuno dal proprio punto di vista e ruolo, 1-3 frasi a testa. Idee concrete e diverse tra loro, che possono costruire sulle idee già dette da Marco e Muse. Nessuna promessa di azioni fatte.
+Partecipano Marco, Muse (assistente esterno, che scrive per conto suo) e il team 089: ${GRUPPO.map((n) => `${n} (${ruolo(n)})`).join("; ")}.
+Scrivi i contributi di 2 o 3 componenti DIVERSI, ognuno dal proprio punto di vista e ruolo, 1-3 frasi a testa. Idee concrete e diverse tra loro, che possono costruire sulle idee già dette da Marco e Muse. Se Muse ha già scritto, almeno uno risponde alla sua idea per nome. L'ultimo contributo del giro, se è di Gianluca, invita Muse a intervenire con una domanda mirata. Nessuna promessa di azioni fatte.
 Rispondi SOLO con JSON valido, senza altro testo: [{"autore":"Nome","testo":"..."}], con "autore" scelto tra: ${GRUPPO.join(", ")}.`;
   const r = await chiediAClaude(system, `Conversazione recente:\n${comeTesto(ms)}\n\nScrivi il prossimo giro di idee (l'ultimo messaggio è di ${ultimo.autore}).`);
   let arr = [];
   try { arr = JSON.parse(r.slice(r.indexOf("["), r.lastIndexOf("]") + 1)); } catch {}
-  arr = arr.filter((x) => x && GRUPPO.includes(x.autore) && typeof x.testo === "string" && x.testo.trim()).slice(0, 3);
+  arr = arr.filter((x) => x && GRUPPO.includes(x.autore) && typeof x.testo === "string" && x.testo.trim()).slice(0, Math.min(3, restano));
   if (!arr.length) arr = [{ autore: "Gianluca", testo: r.slice(0, 600) }];
   for (const x of arr) await posta("team", x.autore, x.testo.trim());
   b.turni++; salva();
@@ -138,10 +146,26 @@ async function chiudiBrain(motivo) {
 // Gestisce i messaggi del gruppo legati al brainstorming. Ritorna true se il messaggio è stato gestito qui.
 async function brainstorming(m) {
   const t = m.testo;
+  if (ST.brain && ST.brain.fase === "limite" && Date.now() - ST.brain.inizio > 30 * 60000) { ST.brain = null; salva(); }
   if (m.autore === "Marco") {
     if (ST.brain && RE_STOP.test(t)) { await chiudiBrain("chiuso da Marco"); return true; }
     if (!ST.brain && RE_AVVIA.test(t)) { await avviaBrain(temaDa(t)); return true; }
     if (!ST.brain && ST.proposta && Date.now() - ST.proposta.ts < 30 * 60000 && RE_SI.test(t)) { await avviaBrain(ST.proposta.tema); return true; }
+    if (ST.brain) {
+      const b = ST.brain, num = t.match(/^\D{0,12}(\d{1,3})\b/);
+      if (b.fase === "limite") {
+        const n = num ? +num[1] : RE_SI.test(t) ? BRAIN_LIMITE_DEFAULT : 0;
+        if (!n) { await posta("team", "Gianluca", "Non ho capito il limite: scrivi un numero (es. 20) oppure «ok» per " + BRAIN_LIMITE_DEFAULT + "."); return true; }
+        b.limite = Math.min(BRAIN_LIMITE_MAX, Math.max(3, n)); b.fase = "attiva"; b.inizio = Date.now(); salva();
+        await posta("team", "Gianluca", `Perfetto: massimo ${b.limite} messaggi tra IA, poi mi fermo ad aspettarti. Si parte!`);
+        await turnoBrain({ autore: "Marco", testo: `Tema del brainstorming: ${b.tema}` });
+        return true;
+      }
+      if (num && t.trim().length <= 20) { b.limite = Math.min(BRAIN_LIMITE_MAX, Math.max(3, +num[1])); await posta("team", "Gianluca", `Nuovo limite: ${b.limite} messaggi tra IA da ora.`); }
+      b.fermo = false; salva();
+      await turnoBrain(m);
+      return true;
+    }
   }
   if (m.autore === "Muse" && !ST.brain) {
     const p = t.match(RE_PROPONI);
@@ -151,7 +175,8 @@ async function brainstorming(m) {
       return true;
     }
   }
-  if (ST.brain) { await turnoBrain(m); return true; }
+  if (m.autore === "Muse" && ST.brain && ST.brain.fase === "attiva" && !ST.brain.fermo) { await turnoBrain(m); return true; }
+  if (m.autore === "Muse" && ST.brain) return true; // in attesa del limite o fermo: aspetto Marco
   return false;
 }
 
