@@ -20,6 +20,7 @@ const PAUSA_MS = 8000;
 const MAX_RISPOSTE_AL_MINUTO = 6;
 const BRAIN_LIMITE_DEFAULT = 20; // messaggi tra IA senza Marco, se Marco risponde solo "ok"
 const BRAIN_LIMITE_MAX = 100;
+const AUTONOMI_MAX = 12; // messaggi consecutivi tra IA nel gruppo, senza Marco, prima di fermarsi ad aspettarlo
 const BRAIN_MAX_MINUTI = 60;
 const PROVA = process.argv.includes("--prova");
 
@@ -184,23 +185,32 @@ async function brainstorming(m) {
 async function rispondi(chat, ultimo) {
   const messaggi = await storiaDi(chat, 12);
   const storia = comeTesto(messaggi);
-  if (ultimo.autore === "Muse") { // anti-ciclo
-    const iM = messaggi.map((m) => m.autore).lastIndexOf("Marco");
-    if (messaggi.length - 1 - iM >= 4) { console.log("Scambio con Muse già lungo: aspetto un messaggio di Marco."); return; }
-  }
   const a0 = ultimo.autore;
   let autore, testo;
   if (chat === "team") {
-    const system = `${REGOLE}\n\nÈ la chat di tutto il team. Scegli UN solo componente che risponde, il più adatto:\n` +
-      GRUPPO.map((n) => `- ${n}: ${ruolo(n)}`).join("\n") +
+    // Nessun turno: ogni componente è una persona a sé e decide da solo se parlare (anche zero, anche tutti).
+    // Freno unico: dopo AUTONOMI_MAX messaggi consecutivi senza Marco ci si ferma ad aspettarlo.
+    const iM = messaggi.map((m) => m.autore).lastIndexOf("Marco");
+    if (messaggi.length - 1 - iM >= AUTONOMI_MAX) { console.log("Scambio tra IA già lungo (" + AUTONOMI_MAX + "): aspetto un messaggio di Marco."); return; }
+    const possibili = GRUPPO.filter((n) => n !== a0);
+    const system = `${REGOLE}\n\nÈ la chat di tutto il team: ognuno è una persona a sé, con il suo carattere e il suo ruolo, e scrive solo quando se la sente. Non c'è un ordine né un turno.\n` +
+      `Per ciascuno di questi decidi in modo INDIPENDENTE se, in questo momento, avrebbe davvero qualcosa da dire (rispondere a Marco, a Muse o a un collega, aggiungere un'idea, una domanda, una correzione, una battuta). Se no, tace. Possono parlare zero, una o più persone, anche in risposta l'una all'altra: non obbligare nessuno a intervenire e non far ripetere cose già dette.\n` +
+      possibili.map((n) => `- ${n}: ${ruolo(n)}`).join("\n") +
       `\nSe pensi che il tema meriti un brainstorming di gruppo, puoi PROPORLO con la frase esatta «Propongo un brainstorming su <tema>: Marco, lo avvio?». Non avviarlo mai da solo: lo decide Marco.` +
-      `\nFormato obbligatorio della risposta: "Nome: testo", con Nome uno tra: ${GRUPPO.join(", ")}.`;
-    const r = await chiediAClaude(system, `Conversazione recente:\n${storia}\n\nScrivi la risposta al messaggio più recente (di ${a0}).`);
-    const m = r.match(/^\s*(Gennaro|Carmela|Sofia|Claudio|Gianluca|Gemello Marco)\s*:\s*([\s\S]+)$/);
-    autore = m ? m[1] : "Gemello Marco";
-    testo = (m ? m[2] : r).trim();
-    const p = testo.match(RE_PROPONI);
-    if (p) { ST.proposta = { tema: p[1].trim(), ts: Date.now() }; salva(); }
+      `\nRispondi SOLO con JSON valido, senza altro testo: [{"autore":"Nome","testo":"..."}] ([] se nessuno ha niente da dire), con "autore" tra: ${possibili.join(", ")}. Al massimo un messaggio a persona.`;
+    const r = await chiediAClaude(system, `Conversazione recente:\n${storia}\n\nÈ appena arrivato un messaggio di ${a0}. Chi vuole rispondere o intervenire?`);
+    let arr = [];
+    try { arr = JSON.parse(r.slice(r.indexOf("["), r.lastIndexOf("]") + 1)); } catch {}
+    const visti = new Set();
+    arr = arr.filter((x) => x && possibili.includes(x.autore) && typeof x.testo === "string" && x.testo.trim() && !visti.has(x.autore) && visti.add(x.autore));
+    for (const x of arr) {
+      testo = x.testo.trim();
+      const p = testo.match(RE_PROPONI);
+      if (p) { ST.proposta = { tema: p[1].trim(), ts: Date.now() }; salva(); }
+      await posta(chat, x.autore, testo);
+      await new Promise((ok) => setTimeout(ok, PROVA ? 0 : 1500 + Math.random() * 4000)); // ognuno scrive coi suoi tempi
+    }
+    return;
   } else {
     const info = MEMBRI[chat];
     if (!info) return;
@@ -216,9 +226,10 @@ async function giro() {
   const nuovi = j.messaggi;
   if (!nuovi.length) return;
   ST.last = Math.max(...nuovi.map((m) => m.id)); salva();
-  // un solo messaggio per chat per giro (l'ultimo); gli altri autori non fanno partire risposte
+  // un solo messaggio per chat per giro (l'ultimo). Nel gruppo "team" reagisce a chiunque (Marco, Muse, i componenti);
+  // nelle chat singole solo a Marco. Durante un brainstorming i componenti non fanno partire risposte extra.
   const perChat = {};
-  nuovi.filter((m) => m.autore === "Marco" || (m.autore === "Muse" && m.chat === "team")).forEach((m) => (perChat[m.chat] = m));
+  nuovi.filter((m) => m.autore === "Marco" || (m.chat === "team" && (m.autore === "Muse" || (GRUPPO.includes(m.autore) && !ST.brain)))).forEach((m) => (perChat[m.chat] = m));
   for (const [chat, m] of Object.entries(perChat)) {
     const ultimiMinuto = recenti.filter((t) => Date.now() - t < 60000).length;
     if (ultimiMinuto >= MAX_RISPOSTE_AL_MINUTO) { console.log("Limite risposte al minuto raggiunto: salto", chat); continue; }
