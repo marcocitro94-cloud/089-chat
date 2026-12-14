@@ -210,6 +210,11 @@ kbd{font:inherit;font-size:12px;background:var(--bar);border:1px solid var(--chi
 #replyb .qt b{display:block;color:var(--green-tx);font-weight:500;font-size:13px}
 #bar{display:flex;gap:6px;padding:8px 12px 10px;background:var(--bar);align-items:flex-end;position:relative;z-index:1;flex:none}
 #bar .ib{height:42px}
+#imgprev{display:flex;align-items:center;gap:10px;padding:8px 14px;background:var(--bar);border-top:1px solid #0001}#imgprev[hidden]{display:none}
+#imgprev img{height:56px;max-width:96px;object-fit:cover;border-radius:8px}#imgprev span{flex:1;font-size:13px;opacity:.7}
+.b .pic{display:block;max-width:min(260px,100%);max-height:320px;border-radius:8px;margin:2px 0 4px;cursor:zoom-in;background:#0001;min-height:60px;min-width:90px;object-fit:cover}
+.b .pic.ko{cursor:default;min-height:40px;opacity:.5}
+#lightbox{position:fixed;inset:0;z-index:99;background:#000d;display:flex;align-items:center;justify-content:center;padding:16px}#lightbox[hidden]{display:none}#lightbox img{max-width:100%;max-height:100%;border-radius:6px}
 #in{flex:1;resize:none;border:0;border-radius:8px;padding:10px 14px;background:var(--input);font-size:var(--fs);line-height:1.4;max-height:132px;outline:none;min-height:42px}
 #in::placeholder{color:var(--mute)}
 #send{width:42px;height:42px;border-radius:50%;background:var(--green);color:#fff;display:grid;place-items:center;flex:none;transition:transform .15s,background .15s}
@@ -358,6 +363,7 @@ kbd{font:inherit;font-size:12px;background:var(--bar);border:1px solid var(--chi
     <symbol id="i-timer" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9 2h6"/></symbol>
     <symbol id="i-down" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></symbol>
     <symbol id="i-work" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1M9 12l2 2 4-4M9 17h6"/></symbol>
+    <symbol id="i-img" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="M21 16l-5-5-8 9"/></symbol>
     <symbol id="i-paste" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1M12 9v7M9 13l3 3 3-3"/></symbol>
     <symbol id="i-spark" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.5c.5 4.6 2.9 7 7.5 7.5v1c-4.6.5-7 2.9-7.5 7.5h-1c-.5-4.6-2.9-7-7.5-7.5v-1c4.6-.5 7-2.9 7.5-7.5z" transform="translate(.5 1)"/></symbol>
     <symbol id="i-clock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M5 3 2 6M19 3l3 3"/></symbol>
@@ -523,9 +529,12 @@ kbd{font:inherit;font-size:12px;background:var(--bar);border:1px solid var(--chi
   <div id="msgs"><div id="empty"><div class="lg"><img src="data:image/jpeg;base64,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" alt=""></div><h2>089 Chat</h2><p style="margin:-6px 0 14px;font-size:13px">di 089 Informatica</p><p>Scegli una chat e scrivi: il messaggio viene salvato sul server e lo vedono tutti, da qualsiasi dispositivo.</p><p>Si aggiorna da sola ogni pochi secondi.</p></div></div>
   <div class="chips" id="chips" style="display:none"></div>
   <div id="replyb" hidden><div class="qt" id="replyq"></div><button class="ib" id="replyX" aria-label="Annulla risposta"><svg width="20" height="20"><use href="#i-x"/></svg></button></div>
+  <div id="imgprev" hidden><img id="imgprevI" alt="Anteprima immagine"><span id="imgprevT"></span><button class="ib" id="imgprevX" type="button" aria-label="Togli immagine"><svg width="20" height="20"><use href="#i-x"/></svg></button></div>
   <form id="bar" hidden>
     <button type="button" class="ib" id="emojiBtn" aria-label="Emoji" aria-expanded="false"><svg width="24" height="24"><use href="#i-smile"/></svg></button>
     <button type="button" class="ib" id="clientBtn" aria-label="Inserisci un cliente" title="Inserisci un cliente" aria-expanded="false"><svg width="22" height="22"><use href="#i-brief"/></svg></button>
+    <button type="button" class="ib" id="imgBtn" aria-label="Allega un'immagine" title="Allega un'immagine"><svg width="22" height="22"><use href="#i-img"/></svg></button>
+    <input type="file" id="imgIn" accept="image/*" hidden>
     <textarea id="in" rows="1" placeholder="Scrivi un messaggio" aria-label="Messaggio"></textarea>
     <button type="button" class="ib" id="pasteBtn" aria-label="Incolla la risposta di Claude" title="Incolla la risposta di Claude"><svg width="22" height="22"><use href="#i-paste"/></svg></button>
     <button id="send" type="submit" aria-label="Invia e copia"><svg width="22" height="22"><use href="#i-send"/></svg></button>
@@ -799,7 +808,10 @@ function bubble(x,first,anim,q){
   const fc=x.claude?`<span class="fromc">${ico("spark",14)}Risposta da Claude</span>`:"";
   const pill=x.st?`<span class="pill ${x.st}">${ST[x.st]}</span>`:"";
   const rem=x.rem?`<span class="rem" title="Promemoria">${ico("clock",12)}${remLabel(x.rem)}</span> `:"";
-  return `<div class="b ${x.me?"m":"t"}${first?" first":""}${anim?" new":""}${q?" hit":""}${x.rx?" has-rx":""}" ${x.id?`data-id="${x.id}"`:""}>${mb}${who}${fc}${qt}<span class="tx">${q?hilite(x.t,q):esc(x.t)}</span>${x.prop&&!x.prop.done?`<span class="prop"><button data-act="ok" type="button">Sì, parti</button><button data-act="no" class="no" type="button">No</button></span>`:""}<span class="mt">${pill}${rem}${x.star?`<span class="st">${ico("starf",12)}</span>`:""}${x.d?hm(x.d):""}${x.pending?" …":""}${x.me?tick():""}</span>${rx}</div>`;
+  const picSrc=x.img?"img:"+x.img:LOCALPIC[x.id]?"loc:"+x.id:"";
+  const pic=picSrc?`<img class="pic" data-pic="${picSrc}" alt="Immagine" ${LOCALPIC[x.id]?`src="${LOCALPIC[x.id]}"`:""}>`:"";
+  const txt=picSrc&&(!x.t||x.t==="📷 Immagine")?"":`<span class="tx">${q?hilite(x.t,q):esc(x.t)}</span>`;
+  return `<div class="b ${x.me?"m":"t"}${first?" first":""}${anim?" new":""}${q?" hit":""}${x.rx?" has-rx":""}" ${x.id?`data-id="${x.id}"`:""}>${mb}${who}${fc}${qt}${pic}${txt}${x.prop&&!x.prop.done?`<span class="prop"><button data-act="ok" type="button">Sì, parti</button><button data-act="no" class="no" type="button">No</button></span>`:""}<span class="mt">${pill}${rem}${x.star?`<span class="st">${ico("starf",12)}</span>`:""}${x.d?hm(x.d):""}${x.pending?" …":""}${x.me?tick():""}</span>${rx}</div>`;
 }
 const findMsg=id=>(H[cur.id]||[]).find(x=>x.id===id);
 async function copy(t,msg){
@@ -832,23 +844,27 @@ async function showNote(title,body,data={},force){
 }
 function push(c,msg){(H[c.id]=H[c.id]||[]).push({id:uid(),d:Date.now(),...msg});saveH()}
 async function send(text,target){
-  const c=target||cur;const v=(text??$("#in").value).trim();if(!c||!v)return;
+  const c=target||cur;const v=(text??$("#in").value).trim();const pimg=!target?PEND_IMG:null;if(!c||(!v&&!pimg))return;
   const rep=!target&&replyTo?{...replyTo}:null;
   const body=rep?`↪ ${rep.who}: «${rep.t.slice(0,120)}»\n${v}`:v;
+  if(pimg){clearPendImg()}
   const pid="p"+uid();
-  push(c,{id:pid,t:body,me:true,from:AUTH,pending:true,st:S.work&&AUTH==="Marco"?"todo":null});
+  if(pimg)LOCALPIC[pid]=pimg.url;
+  push(c,{id:pid,t:body||"📷 Immagine",me:true,from:AUTH,pending:true,st:S.work&&AUTH==="Marco"?"todo":null});
   if(target)toast("Inoltrato a "+c.first);
   if(S.sound)beep();
   if(!target){$("#in").value="";meta(c.id).draft="";saveC();grow();cancelReply()}
   if(cur===c)draw(true);list();
   try{
-    const j=await srv(`/api/chats/${c.id}/messages`,{method:"POST",body:JSON.stringify({autore:AUTH,testo:body})});
+    const j=await srv(`/api/chats/${c.id}/messages`,{method:"POST",body:JSON.stringify({autore:AUTH,testo:body,...(pimg?{immagine:{mime:pimg.mime,dati:pimg.b64}}:{})})});
     const a=H[c.id]||[],p=a.find(x=>x.id===pid),sid=j.messaggio.id,nid="s"+sid;
+    if(pimg&&j.messaggio.img){IMGC[j.messaggio.img]=pimg.url;if(p)p.img=j.messaggio.img}
     if(a.some(x=>x.id===nid))H[c.id]=a.filter(x=>x.id!==pid);
     else if(p){p.id=nid;p.sid=sid;p.d=j.messaggio.ts;delete p.pending}
     lastSid=Math.max(lastSid,0);
   }catch(e){
     H[c.id]=(H[c.id]||[]).filter(x=>x.id!==pid);
+    if(pimg&&!PEND_IMG)setPendImg(pimg);
     if(!target&&!$("#in").value){$("#in").value=v;grow()}
     toast("Messaggio non inviato: "+e.message,5000);
   }
@@ -1226,7 +1242,7 @@ $("#in").oninput=()=>{emojify();grow();saveDraft();micState()};
 /* Vocali: con il campo vuoto il tasto diventa un microfono e parte la dettatura di Apple/Google.
    Il testo dettato viene inviato da solo quando smetti di parlare. */
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;let rec=null,recTxt="";
-function micState(){const empty=!$("#in").value.trim()&&!rec;const b=$("#send");
+function micState(){const empty=!$("#in").value.trim()&&!rec&&!PEND_IMG;const b=$("#send");
   b.querySelector("use").setAttribute("href",empty?"#i-mic":"#i-send");
   b.setAttribute("aria-label",rec?"Smetti di dettare e invia":empty?"Detta un vocale":"Invia e copia");b.classList.toggle("rec",!!rec)}
 function stopVoice(sendIt){if(!rec)return;const r0=rec;rec=null;r0.onend=null;try{r0.stop()}catch(e){}
@@ -1243,7 +1259,7 @@ function startVoice(){
   try{rec.start();$("#in").placeholder="Sto ascoltando… tocca di nuovo per inviare";micState();navigator.vibrate?.(30)}
   catch(e){rec=null;micState();$("#in").focus();toast("Tocca il microfono 🎤 sulla tastiera per dettare")}}
 $("#send").addEventListener("click",e=>{if(rec){e.preventDefault();stopVoice(true);return}
-  if(!$("#in").value.trim()){e.preventDefault();startVoice()}},true);
+  if(!$("#in").value.trim()&&!PEND_IMG){e.preventDefault();startVoice()}},true);
 setInterval(()=>{if(!rec)micState()},400);
 $("#in").addEventListener("blur",()=>cur&&list());
 $("#pasteBtn").onclick=pasteReply;
@@ -1426,6 +1442,42 @@ $("#pad").onclick=e=>{const b=e.target.closest("[data-k]");if(b)key(b.dataset.k)
 document.addEventListener("keydown",e=>{if($("#lock").hidden)return;if(e.target.id==="autoreSel")return;if(/^[0-9]$/.test(e.key)){e.preventDefault();key(e.key)}else if(e.key==="Backspace"){e.preventDefault();key("del")}else if(e.key==="Escape")e.stopImmediatePropagation()},true);
 $("#lockNow").onclick=()=>{localStorage.removeItem("089sess");closeDrawers();showLock()};
 
+/* Immagini: la pagina le riduce (max 1280 px, JPEG) prima di inviarle; le altre si scaricano col PIN e restano in memoria */
+const LOCALPIC={},IMGC={};let PEND_IMG=null;
+function setPendImg(o){PEND_IMG=o;$("#imgprevI").src=o.url;$("#imgprevT").textContent="Immagine pronta ("+Math.round(o.b64.length*.75/1024)+" KB): scrivi una didascalia o invia";$("#imgprev").hidden=false;micState()}
+function clearPendImg(){PEND_IMG=null;$("#imgprev").hidden=true;$("#imgprevI").removeAttribute("src");micState()}
+function comprimi(file){return new Promise((ok,no)=>{
+  const u=URL.createObjectURL(file),im=new Image();
+  im.onerror=()=>{URL.revokeObjectURL(u);no(new Error("file non leggibile come immagine"))};
+  im.onload=()=>{const M=1280,k=Math.min(1,M/Math.max(im.naturalWidth,im.naturalHeight));
+    const w=Math.max(1,Math.round(im.naturalWidth*k)),h=Math.max(1,Math.round(im.naturalHeight*k));
+    const cv=document.createElement("canvas");cv.width=w;cv.height=h;const cx=cv.getContext("2d");cx.fillStyle="#fff";cx.fillRect(0,0,w,h);cx.drawImage(im,0,0,w,h);URL.revokeObjectURL(u);
+    let q=.82,url=cv.toDataURL("image/jpeg",q);while(url.length>1100000&&q>.4){q-=.1;url=cv.toDataURL("image/jpeg",q)}
+    if(url.length>1150000)return no(new Error("immagine troppo grande anche ridotta"));
+    ok({url,mime:"image/jpeg",b64:url.split(",")[1]})};
+  im.src=u})}
+$("#imgBtn").onclick=()=>{if(!cur){return}$("#imgIn").click()};
+$("#imgIn").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(!f)return;
+  if(!/^image\//.test(f.type)){toast("Scegli un file immagine");return}
+  try{setPendImg(await comprimi(f))}catch(er){toast("Immagine non allegata: "+er.message,4000)}};
+$("#imgprevX").onclick=clearPendImg;
+$("#in").addEventListener("paste",async e=>{const f=[...(e.clipboardData?.files||[])].find(x=>/^image\//.test(x.type));if(!f)return;e.preventDefault();
+  try{setPendImg(await comprimi(f))}catch(er){toast("Immagine non allegata: "+er.message,4000)}});
+async function hydratePics(){
+  for(const el of document.querySelectorAll("#msgs img.pic[data-pic]")){
+    const k=el.dataset.pic;if(el.src&&el.complete&&el.naturalWidth)continue;
+    if(k.startsWith("loc:")){continue}
+    const id=k.slice(4);
+    if(IMGC[id]){el.src=IMGC[id];continue}
+    if(el.dataset.busy)continue;el.dataset.busy="1";
+    try{const r=await fetch(API_URL+"/api/img/"+id,{headers:{"X-Sessione":localStorage.getItem("089sess")||""}});
+      if(!r.ok)throw 0;const u=URL.createObjectURL(await r.blob());IMGC[id]=u;el.src=u}
+    catch(e){el.classList.add("ko");el.alt="Immagine non disponibile";delete el.dataset.busy}}}
+new MutationObserver(()=>hydratePics()).observe($("#msgs"),{childList:true,subtree:true});
+document.body.insertAdjacentHTML("beforeend",'<div id="lightbox" hidden><img alt="Immagine"></div>');
+document.addEventListener("click",e=>{const im=e.target.closest&&e.target.closest("#msgs img.pic");
+  if(im&&im.src&&!im.classList.contains("ko")){const l=$("#lightbox");l.querySelector("img").src=im.src;l.hidden=false;return}
+  if(e.target.closest&&e.target.closest("#lightbox"))$("#lightbox").hidden=true});
 async function srv(path,opt={}){
   const r=await fetch(API_URL+path,{...opt,headers:{"Content-Type":"application/json","X-Sessione":localStorage.getItem("089sess")||"",...(opt.headers||{})}});
   if(r.status===401){localStorage.removeItem("089sess");showLock();throw new Error("sessione scaduta, rientra col PIN")}
@@ -1452,7 +1504,7 @@ async function sync(full){
       const id="s"+x.id;a=H[x.chat]=H[x.chat]||[];
       if(a.some(m=>m.id===id))return;
       const o=(j._old||{})[id]||{};
-      const m={id,sid:x.id,d:x.ts,t:x.testo,from:x.autore,me:x.autore===AUTH};
+      const m={id,sid:x.id,d:x.ts,t:x.testo,from:x.autore,me:x.autore===AUTH};if(x.img)m.img=x.img;
       ["star","st","rem","rx"].forEach(k=>{if(o[k]!==undefined)m[k]=o[k]});
       a.push(m);changed=true;if(!full&&!m.me)nuovi.push({chat:x.chat,m});
     });

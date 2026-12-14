@@ -128,7 +128,7 @@ const salva = () => { if (!PROVA) writeFileSync(STATO, JSON.stringify({ last: ST
 const recenti = [];
 
 const storiaDi = async (chat, n) => (await api(`/api/chats/${chat}/messages?limit=${n}`)).messaggi;
-const comeTesto = (ms) => ms.map((m) => `${m.autore}: ${m.testo}`).join("\n");
+const comeTesto = (ms) => ms.map((m) => `${m.autore}: ${m.img ? (m.testo && m.testo !== "📷 Immagine" ? m.testo + " " : "") + "[ha allegato un'immagine che non puoi vedere]" : m.testo}`).join("\n");
 
 // --- brainstorming ---
 async function avviaBrain(tema) {

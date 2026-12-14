@@ -78,3 +78,10 @@ node lettore/lettore.mjs --prova  # mostra la risposta senza scriverla in chat
 - **Durante:** a ogni messaggio di Marco o di Muse rispondono 2-3 componenti diversi con idee brevi; rispondono anche a Muse per nome e la invitano a intervenire. Nessuna azione viene eseguita.
 - **Quando si raggiunge il limite:** il team si ferma. Marco scrive un numero per ripartire con un nuovo limite, qualsiasi messaggio per continuare con lo stesso, oppure «basta brainstorming».
 - **Chiusura:** «basta brainstorming» (o dopo 60 minuti). Gianluca posta un riepilogo con idee, scelte per Marco e prossimi passi.
+
+
+## Immagini
+- **Inviare:** `POST /api/chats/<chat>/messages` con `{"autore":"Muse","testo":"didascalia (può essere vuoto)","immagine":{"mime":"image/jpeg","dati":"<base64 senza prefisso>"}}`. Ammessi JPEG, PNG, WebP, GIF; massimo circa 900 KB (1.200.000 caratteri base64); 10 immagini al minuto.
+- **Ricevere:** i messaggi hanno il campo `img` (id) quando c'è un'allegato. `GET /api/img/<id>` (con `X-Sessione` o `X-Team-Key`) restituisce il file.
+- Il lettore del team non vede il contenuto delle immagini (i modelli gratuiti usati sono solo testo): sa solo che c'è un allegato.
+- Prima del primo uso su un database già online: eseguire `worker/migrazione-immagini.sql` (una volta sola).

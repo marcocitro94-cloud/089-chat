@@ -108,6 +108,10 @@ async function conteggio(env, chiave, durataSec) {
 
 const ip = (req) => req.headers.get("CF-Connecting-IP") || "locale";
 
+const MIME_IMG = ["image/jpeg", "image/png", "image/webp", "image/gif"];
+const MAX_IMG_B64 = 1200000; // ~900 KB di immagine; la pagina la riduce prima di inviarla
+const LIMITE_IMG_AL_MINUTO = 10;
+
 const ROMA = new Intl.DateTimeFormat("it-IT", { timeZone: "Europe/Rome", dateStyle: "short", timeStyle: "short" });
 
 const formatta = (r) => ({
@@ -115,6 +119,7 @@ const formatta = (r) => ({
   chat: r.chat,
   autore: r.autore,
   testo: r.testo,
+  img: r.img || null,
   ts: r.ts,
   iso: new Date(r.ts).toISOString(),
   ora_roma: ROMA.format(new Date(r.ts)),
@@ -203,6 +208,15 @@ export default {
       }
     }
 
+    // --- Un'immagine allegata (serve l'autorizzazione: la pagina la scarica con la sessione) ---
+    const mi = p.match(/^\/api\/img\/(\d+)$/);
+    if (mi && req.method === "GET") {
+      const r = await env.DB.prepare("SELECT mime, dati FROM immagini WHERE id = ?1").bind(parseInt(mi[1], 10)).first();
+      if (!r) return errore(req, env, 404, "Immagine inesistente");
+      const bin = Uint8Array.from(atob(r.dati), (c) => c.charCodeAt(0));
+      return new Response(bin, { headers: { ...cors(req, env), "Content-Type": r.mime, "Cache-Control": "private, max-age=31536000, immutable", "X-Content-Type-Options": "nosniff" } });
+    }
+
     // --- Messaggi di una chat ---
     const m = p.match(/^\/api\/chats\/([a-z]+)\/messages$/);
     if (m) {
@@ -223,11 +237,27 @@ export default {
         const autore = typeof b.autore === "string" ? b.autore.trim() : "";
         const testo = typeof b.testo === "string" ? b.testo.trim() : "";
         if (!AUTORI.includes(autore)) return errore(req, env, 400, "Autore non valido. Ammessi: " + AUTORI.join(", "));
-        if (!testo) return errore(req, env, 400, "Testo vuoto");
+        const imm = b.immagine && typeof b.immagine === "object" ? b.immagine : null;
+        if (imm) {
+          if (!MIME_IMG.includes(imm.mime)) return errore(req, env, 400, "Immagine non valida: ammessi JPEG, PNG, WebP, GIF");
+          if (typeof imm.dati !== "string" || !/^[A-Za-z0-9+/]+={0,2}$/.test(imm.dati) || imm.dati.length < 20) return errore(req, env, 400, "Dati dell'immagine non validi (base64)");
+          if (imm.dati.length > MAX_IMG_B64) return errore(req, env, 413, "Immagine troppo grande (massimo circa 900 KB)");
+          if ((await conta(env, "img:" + (ruolo === "team" ? "team" : ip(req)), 60)) > LIMITE_IMG_AL_MINUTO)
+            return errore(req, env, 429, "Troppe immagini in poco tempo. Riprova tra un minuto.");
+        }
+        if (!testo && !imm) return errore(req, env, 400, "Testo vuoto");
         if (testo.length > MAX_TESTO) return errore(req, env, 400, "Testo troppo lungo (massimo " + MAX_TESTO + " caratteri)");
         const ts = Date.now();
-        const r = await env.DB.prepare("INSERT INTO messaggi (chat, autore, testo, ts) VALUES (?1, ?2, ?3, ?4) RETURNING *")
-          .bind(chat, autore, testo, ts).first();
+        let r;
+        if (imm) {
+          const ri = await env.DB.prepare("INSERT INTO immagini (chat, mime, dati, ts) VALUES (?1, ?2, ?3, ?4) RETURNING id")
+            .bind(chat, imm.mime, imm.dati, ts).first();
+          r = await env.DB.prepare("INSERT INTO messaggi (chat, autore, testo, ts, img) VALUES (?1, ?2, ?3, ?4, ?5) RETURNING *")
+            .bind(chat, autore, testo || "📷 Immagine", ts, ri.id).first();
+        } else {
+          r = await env.DB.prepare("INSERT INTO messaggi (chat, autore, testo, ts) VALUES (?1, ?2, ?3, ?4) RETURNING *")
+            .bind(chat, autore, testo, ts).first();
+        }
         ctx.waitUntil(avvisaTutti(env, autore));
         return risposta(req, env, { ok: true, messaggio: formatta(r) }, 201);
       }
@@ -238,6 +268,7 @@ export default {
         if (req.headers.get("X-Conferma") !== "svuota") return errore(req, env, 400, "Manca la conferma");
         const ultimo = await env.DB.prepare("SELECT COALESCE(MAX(id),0) AS m FROM messaggi WHERE chat = ?1").bind(chat).first();
         await env.DB.batch([
+          env.DB.prepare("DELETE FROM immagini WHERE chat = ?1").bind(chat),
           env.DB.prepare("DELETE FROM messaggi WHERE chat = ?1").bind(chat),
           env.DB.prepare("INSERT INTO azzeramenti (chat, fino_a) VALUES (?1, ?2) ON CONFLICT(chat) DO UPDATE SET fino_a = MAX(fino_a, ?2)").bind(chat, ultimo.m),
         ]);
