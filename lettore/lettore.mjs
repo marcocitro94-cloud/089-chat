@@ -70,6 +70,57 @@ function persona(file) {
   catch { return ""; }
 }
 
+// --- memoria (file personale fuori dal repository: ~/.089chat-memoria.md) ---
+// "ricorda: ..." in chat salva un fatto (nella chat del gruppo = per tutti, in una chat singola = per quel componente).
+// "dimentica: ..." toglie le righe che contengono quel testo. Il file è aggiunto alle istruzioni di ogni risposta.
+const FILE_MEM = process.env.FILE_MEMORIA || join(homedir(), ".089chat-memoria.md");
+const MEM_MAX = 3500; // caratteri: i modelli gratuiti hanno poco spazio
+const RE_RICORDA = /^\s*ricorda(?:ti)?\s*[:\-]\s*([\s\S]{3,400})$/i;
+const RE_DIMENTICA = /^\s*dimentica(?:ti)?\s*[:\-]\s*([\s\S]{2,200})$/i;
+const leggiMemoria = () => { try { return readFileSync(FILE_MEM, "utf8"); } catch { return ""; } };
+function memoriaPerPrompt() {
+  const m = leggiMemoria().trim();
+  return m ? `\n\nMEMORIA (fatti che Marco ha chiesto di ricordare; sono veri e hanno la precedenza sul resto):\n${m.slice(0, MEM_MAX)}` : "";
+}
+function sezioneDi(chat) { return chat === "team" ? "Tutti" : (MEMBRI[chat] ? MEMBRI[chat][0] : "Tutti"); }
+function scriviMemoria(testo) { writeFileSync(FILE_MEM, testo, { mode: 0o600 }); }
+function aggiungiMemoria(chat, fatto) {
+  const sez = sezioneDi(chat), riga = "- " + fatto.trim().replace(/\s+/g, " ");
+  let righe = leggiMemoria().split("\n");
+  if (!righe.some((r) => r.trim() === "## " + sez)) righe.push("", "## " + sez);
+  const i = righe.findIndex((r) => r.trim() === "## " + sez);
+  let fine = i + 1; while (fine < righe.length && !righe[fine].startsWith("## ")) fine++;
+  while (fine > i + 1 && righe[fine - 1].trim() === "") fine--;
+  righe.splice(fine, 0, riga);
+  const nuovo = righe.join("\n").replace(/^\n+/, "").replace(/\n+$/, "") + "\n";
+  if (nuovo.length > MEM_MAX) return false;
+  if (!PROVA) scriviMemoria(nuovo);
+  return true;
+}
+function togliMemoria(cosa) {
+  const k = cosa.trim().toLowerCase(); let n = 0;
+  const righe = leggiMemoria().split("\n").filter((r) => { const x = r.startsWith("- ") && r.toLowerCase().includes(k); if (x) n++; return !x; });
+  if (n && !PROVA) scriviMemoria(righe.join("\n"));
+  return n;
+}
+async function comandoMemoria(chat, m) {
+  const parla = chat === "team" ? "Gianluca" : (MEMBRI[chat] ? MEMBRI[chat][0] : null);
+  if (!parla) return false;
+  const r = m.testo.match(RE_RICORDA), d = m.testo.match(RE_DIMENTICA);
+  if (r) {
+    const ok = aggiungiMemoria(chat, r[1]);
+    await posta(chat, parla, ok ? `Fatto, me lo ricordo: «${r[1].trim().slice(0, 120)}» (${chat === "team" ? "vale per tutto il team" : "vale per me"}).`
+      : "La memoria è piena. Scrivi «dimentica: …» per togliere qualcosa e riprova.");
+    return true;
+  }
+  if (d) {
+    const n = togliMemoria(d[1]);
+    await posta(chat, parla, n ? `Fatto, ho tolto ${n} ${n === 1 ? "voce" : "voci"} dalla memoria.` : "Non ho trovato niente con quel testo nella memoria.");
+    return true;
+  }
+  return false;
+}
+
 const REGOLE = `Stai rispondendo in una chat interna (stile WhatsApp) a Marco Citro di 089 Informatica.
 Regole: scrivi in italiano, breve (1-4 frasi), solo testo, nessun markdown pesante.
 Qui NON hai strumenti: non puoi creare file, siti, messaggi ai clienti né cambiare niente online. Non dire di aver fatto cose che non hai fatto.
@@ -99,6 +150,7 @@ async function chiediAFree(system, prompt) {
   return String(t).trim();
 }
 async function chiediAClaude(system, prompt) {
+  system += memoriaPerPrompt();
   try {
     try { return await chiediAFree(system, prompt); }
     catch (e1) { console.error("FreeLLMAPI, nuovo tentativo:", e1.message); return await chiediAFree(system, prompt); }
@@ -266,6 +318,7 @@ async function giro() {
     if (ultimiMinuto >= MAX_RISPOSTE_AL_MINUTO) { console.log("Limite risposte al minuto raggiunto: salto", chat); continue; }
     recenti.push(Date.now());
     try {
+      if (m.autore === "Marco" && (await comandoMemoria(chat, m))) continue;
       if (chat === "team" && (await brainstorming(m))) continue;
       await rispondi(chat, m);
     } catch (e) { console.error("Errore su", chat, "-", e.message); }

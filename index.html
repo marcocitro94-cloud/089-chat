@@ -326,6 +326,34 @@ kbd{font:inherit;font-size:12px;background:var(--bar);border:1px solid var(--chi
   .dh{height:calc(108px + env(safe-area-inset-top))}
   #in{font-size:16px}
 }
+/* --- stile WhatsApp: animazioni e dettagli --- */
+.b.m.new{transform-origin:100% 100%;animation:popM .26s cubic-bezier(.2,.9,.25,1)}
+.b.t.new{transform-origin:0 100%;animation:popT .26s cubic-bezier(.2,.9,.25,1)}
+@keyframes popM{from{transform:translate(14px,8px) scale(.92);opacity:0}}
+@keyframes popT{from{transform:translate(-14px,8px) scale(.92);opacity:0}}
+.b.new .mt .tk{animation:tkin .35s .12s both}
+@keyframes tkin{from{transform:scale(.4);opacity:0}60%{transform:scale(1.25)}}
+.b .rx.rxpop{animation:rxpop .34s cubic-bezier(.3,1.6,.5,1)}
+@keyframes rxpop{from{transform:scale(.3);opacity:0}}
+#msgs.enter{animation:chatin .24s ease-out}
+@keyframes chatin{from{opacity:0;transform:translateY(10px)}}
+#replyb:not([hidden]),#imgprev:not([hidden]){animation:slideup .18s ease-out}
+@keyframes slideup{from{transform:translateY(10px);opacity:0}}
+#lightbox:not([hidden]){animation:fadein .18s}
+@keyframes fadein{from{opacity:0}}
+#send svg{transition:transform .18s}
+#send.swap svg{animation:swap .22s ease-out}
+@keyframes swap{from{transform:scale(.5) rotate(-40deg);opacity:.2}}
+.c{transition:background .15s}
+.day{position:sticky;top:6px;z-index:2}
+.unr{align-self:stretch;text-align:center;background:var(--panel);color:var(--green-tx);font-size:12.5px;padding:5px 12px;margin:10px -7% 6px;box-shadow:var(--shadow)}
+.b{transition:transform .18s ease-out}
+.b.swp{transition:none}
+.b.swp::after{content:"";position:absolute;left:-44px;top:50%;width:30px;height:30px;margin-top:-15px;border-radius:50%;background:var(--panel) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23667781' d='M10 9V5l-7 7 7 7v-4c5 0 8 1 11 5-1-6-4-11-11-11z'/%3E%3C/svg%3E") center/18px no-repeat;box-shadow:var(--shadow);opacity:var(--p,0);transform:scale(calc(.4 + var(--p,0)*.6))}
+#toBottom{position:absolute;right:14px;z-index:5;width:42px;height:42px;border-radius:50%;border:0;background:var(--panel);color:var(--mute);box-shadow:0 2px 6px #0003;display:grid;place-items:center;cursor:pointer;animation:fadein .18s}
+#toBottom[hidden]{display:none}
+#toBottom .n{position:absolute;top:-8px;left:50%;transform:translateX(-50%);min-width:20px;height:20px;padding:0 6px;border-radius:10px;background:var(--green);color:#fff;font-size:12px;font-weight:600;display:grid;place-items:center}
+#toBottom .n[hidden]{display:none}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -680,6 +708,7 @@ if(!S.v2){S.copy=false;S.reply=false;S.ai=false;S.openClaude=false;S.v2=1;localS
 let AUTH=localStorage.getItem("089autore")||"Marco";
 let H=load("089chat",{}),C=load("089meta",{});
 let cur=null,replyTo=null,filter="all",csQuery="";
+let unreadN=0,drawnFor=null,SB_N=0;const LASTN={},RXSEEN={};
 const TT={},TYP={};
 const saveH=()=>{localStorage.setItem("089chat",JSON.stringify(H));syncCtx()};
 const saveS=()=>localStorage.setItem("089set",JSON.stringify(S));
@@ -771,34 +800,42 @@ function open(id,msgId){
   closeMenu();cancelReply();
   cur=byId(id);
   $("#csearch").hidden=true;$("#csq").value="";csQuery="";$("#csBtn").setAttribute("aria-pressed","false");
-  meta(id).unread=0;saveC();
+  unreadN=meta(id).unread||0;drawnFor=null;SB_N=0;meta(id).unread=0;saveC();
   document.body.classList.add("chat");
   $("#hd").hidden=false;$("#bar").hidden=false;
   $("#hav").innerHTML=pic(cur);$("#hn").textContent=cur.n;status();
   renderChips();renderNote();
   $("#in").value=meta(id).draft;grow();
   if($("#info").classList.contains("on"))renderInfo();
-  applySettings();draw();list();
+  applySettings();draw();list();{const ms=$("#msgs");ms.classList.remove("enter");void ms.offsetWidth;ms.classList.add("enter")}
   if(msgId){const el=$(`.b[data-id="${msgId}"]`);if(el){el.scrollIntoView({block:"center"});el.classList.add("hl")}}
   else if(matchMedia("(min-width:761px)").matches)$("#in").focus();
 }
-function closeChat(){document.body.classList.remove("chat");closeInfo();closeMenu();cancelReply();cur=null;
+function closeChat(){unreadN=0;drawnFor=null;SB_N=0;document.body.classList.remove("chat");closeInfo();closeMenu();cancelReply();cur=null;
   $("#hd").hidden=true;$("#bar").hidden=true;$("#csearch").hidden=true;$("#pnote").hidden=true;$("#chips").style.display="none";$("#msgs").innerHTML=EMPTY;list()}
 function status(){const e=$("#hr"),t=TYP[cur.id];e.classList.toggle("typing",!!t);e.textContent=t?(cur.group?"Claude sta scegliendo…":"sta scrivendo…"):(cur.group?cur.r:cur.r+" · online")}
 function draw(anim){
   const m=H[cur.id]||[],q=csQuery.toLowerCase(),me=meta(cur.id);
   let html="";
+  const box=$("#msgs"),prevTop=box.scrollTop,nU=Math.min(unreadN,m.length),away=drawnFor===cur.id&&!q&&box.scrollHeight-box.scrollTop-box.clientHeight>240&&!(m.length&&m[m.length-1].me);
+  const added=drawnFor===cur.id?m.slice(LASTN[cur.id]??m.length).filter(x=>!x.me).length:0;
   if(me.eph)html+=`<div class="note">${ico("timer",14)}<span>Messaggi effimeri attivi: i messaggi spariscono dopo ${EPH[me.eph]}. Quelli importanti restano.</span></div>`;
   html+=bubble({t:cur.hi,me:false},true);
   let lastDay=null,hits=0;
   m.forEach((x,i)=>{const dl=dayLabel(x.d);if(dl!==lastDay){html+=`<div class="day">${dl}</div>`;lastDay=dl}
+    if(nU&&i===m.length-nU)html+=`<div class="unr">${nU} ${nU===1?"messaggio non letto":"messaggi non letti"}</div>`;
     const prev=m[i-1];const first=!prev||prev.me!==x.me||dayLabel(prev.d)!==dl||(prev.from||"")!==(x.from||"");
     const hit=!!q&&x.t.toLowerCase().includes(q);if(hit)hits++;
     html+=bubble(x,first,anim&&i===m.length-1,hit?q:"")});
   if(TYP[cur.id])html+=`<div class="b t first" id="typing"><span class="dots"><i></i><i></i><i></i></span></div>`;
   $("#msgs").innerHTML=html;
   if(q){$("#csn").textContent=hits?hits+(hits===1?" risultato":" risultati"):"Nessun risultato";const f=$$(".b.hit").pop();f&&f.scrollIntoView({block:"center"})}
-  else $("#msgs").scrollTop=1e9;
+  else if(away){box.scrollTop=prevTop;SB_N+=added}
+  else if(drawnFor!==cur.id&&nU&&$(".unr"))$(".unr").scrollIntoView({block:"start"});
+  else{box.scrollTop=1e9;SB_N=0}
+  $$("#msgs .b[data-id]").forEach(el=>{const x=m.find(y=>String(y.id)===el.dataset.id);const r=x&&x.rx||"";const k=el.dataset.id;
+    if(drawnFor===cur.id&&RXSEEN[k]!==undefined&&RXSEEN[k]!==r&&r)el.querySelector(".rx")?.classList.add("rxpop");if(x)RXSEEN[k]=r});
+  LASTN[cur.id]=m.length;drawnFor=cur.id;sbUpd();
 }
 function bubble(x,first,anim,q){
   const who=x.from?`<span class="who" style="color:${AUT_COL[x.from]||x.col||"var(--green-tx)"}">${esc(x.from)}</span>`:"";
@@ -1243,7 +1280,7 @@ $("#in").oninput=()=>{emojify();grow();saveDraft();micState()};
    Il testo dettato viene inviato da solo quando smetti di parlare. */
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;let rec=null,recTxt="";
 function micState(){const empty=!$("#in").value.trim()&&!rec&&!PEND_IMG;const b=$("#send");
-  b.querySelector("use").setAttribute("href",empty?"#i-mic":"#i-send");
+  {const u=b.querySelector("use"),nh=empty?"#i-mic":"#i-send";if(u.getAttribute("href")!==nh){u.setAttribute("href",nh);b.classList.remove("swap");void b.offsetWidth;b.classList.add("swap")}}
   b.setAttribute("aria-label",rec?"Smetti di dettare e invia":empty?"Detta un vocale":"Invia e copia");b.classList.toggle("rec",!!rec)}
 function stopVoice(sendIt){if(!rec)return;const r0=rec;rec=null;r0.onend=null;try{r0.stop()}catch(e){}
   $("#in").placeholder="Scrivi un messaggio";micState();
@@ -1274,6 +1311,26 @@ $("#msgs").addEventListener("click",e=>{
 });
 $("#msgs").addEventListener("dblclick",e=>{const b=e.target.closest(".b[data-id]");if(!b||e.target.closest("button"))return;const m=findMsg(b.dataset.id);if(m){window.getSelection()?.removeAllRanges();m.rx=m.rx==="👍"?null:"👍";saveH();draw()}});
 $("#replyX").onclick=cancelReply;
+/* Trascina un messaggio verso destra per rispondere (come WhatsApp) */
+(()=>{let b=null,x0=0,y0=0,dx=0,mode="";const box=$("#msgs"),MAX=72,OK=34;
+  const reset=()=>{if(!b)return;const e=b;b=null;e.classList.remove("swp");e.style.transform="";e.style.removeProperty("--p");e._v=0};
+  box.addEventListener("touchstart",e=>{const el=e.target.closest(".b[data-id]");if(!el||e.touches.length!==1||e.target.closest("button,a,img.pic")){b=null;return}const t=e.touches[0];b=el;x0=t.clientX;y0=t.clientY;dx=0;mode=""},{passive:true});
+  box.addEventListener("touchmove",e=>{if(!b)return;const t=e.touches[0],mx=t.clientX-x0,my=t.clientY-y0;
+    if(!mode){if(Math.abs(mx)<8&&Math.abs(my)<8)return;if(Math.abs(mx)>Math.abs(my)*1.4&&mx>0){mode="x";b.classList.add("swp")}else{mode="y";b=null;return}}
+    dx=Math.min(MAX,Math.max(0,mx)*.6);b.style.transform=`translateX(${dx}px)`;b.style.setProperty("--p",Math.min(1,dx/OK));
+    if(dx>=OK&&!b._v){b._v=1;navigator.vibrate?.(12)}},{passive:true});
+  box.addEventListener("touchend",()=>{if(!b)return;const el=b,ok=mode==="x"&&dx>=OK;reset();if(ok){const m=findMsg(el.dataset.id);if(m)setReply(m)}});
+  box.addEventListener("touchcancel",reset);
+})();
+/* Pulsante "vai in fondo" con il numero dei messaggi nuovi */
+const sbBtn=(()=>{const bt=document.createElement("button");bt.id="toBottom";bt.type="button";bt.hidden=true;bt.setAttribute("aria-label","Vai agli ultimi messaggi");
+  bt.innerHTML='<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg><span class="n" hidden></span>';
+  $("#main").appendChild(bt);bt.onclick=()=>{$("#msgs").scrollTo({top:$("#msgs").scrollHeight,behavior:"smooth"});SB_N=0};return bt})();
+function sbUpd(){const box=$("#msgs"),main=$("#main");if(!cur){sbBtn.hidden=true;return}
+  const far=box.scrollHeight-box.scrollTop-box.clientHeight>240;if(!far)SB_N=0;
+  sbBtn.hidden=!far;sbBtn.style.bottom=(main.clientHeight-box.offsetTop-box.offsetHeight+14)+"px";
+  const n=sbBtn.querySelector(".n");n.hidden=!SB_N;n.textContent=SB_N>99?"99+":SB_N}
+$("#msgs").addEventListener("scroll",sbUpd,{passive:true});addEventListener("resize",sbUpd);
 $("#back").onclick=closeChat;
 $("#who").onclick=openInfo;$("#who").onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();openInfo()}};
 $("#infoX").onclick=closeInfo;
