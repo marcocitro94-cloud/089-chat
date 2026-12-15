@@ -1505,7 +1505,7 @@ function setPendImg(o){PEND_IMG=o;$("#imgprevI").src=o.url;$("#imgprevT").textCo
 function clearPendImg(){PEND_IMG=null;$("#imgprev").hidden=true;$("#imgprevI").removeAttribute("src");micState()}
 function comprimi(file){return new Promise((ok,no)=>{
   const u=URL.createObjectURL(file),im=new Image();
-  im.onerror=()=>{URL.revokeObjectURL(u);no(new Error("file non leggibile come immagine"))};
+  im.onerror=()=>{URL.revokeObjectURL(u);if(window.createImageBitmap){createImageBitmap(file).then(b=>{const cv=document.createElement("canvas");cv.width=b.width;cv.height=b.height;const cx=cv.getContext("2d");cx.fillStyle="#fff";cx.fillRect(0,0,cv.width,cv.height);cx.drawImage(b,0,0);const url=cv.toDataURL("image/jpeg",.7);ok({url,mime:"image/jpeg",b64:url.split(",")[1]})}).catch(()=>no(new Error("file non leggibile come immagine")))}else no(new Error("file non leggibile come immagine"))};
   im.onload=()=>{const M=1280,k=Math.min(1,M/Math.max(im.naturalWidth,im.naturalHeight));
     const w=Math.max(1,Math.round(im.naturalWidth*k)),h=Math.max(1,Math.round(im.naturalHeight*k));
     const cv=document.createElement("canvas");cv.width=w;cv.height=h;const cx=cv.getContext("2d");cx.fillStyle="#fff";cx.fillRect(0,0,w,h);cx.drawImage(im,0,0,w,h);URL.revokeObjectURL(u);
@@ -1514,9 +1514,11 @@ function comprimi(file){return new Promise((ok,no)=>{
     ok({url,mime:"image/jpeg",b64:url.split(",")[1]})};
   im.src=u})}
 $("#imgBtn").onclick=()=>{if(!cur){return}$("#imgIn").click()};
-$("#imgIn").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(!f)return;
-  if(!/^image\//.test(f.type)){toast("Scegli un file immagine");return}
-  try{setPendImg(await comprimi(f))}catch(er){toast("Immagine non allegata: "+er.message,4000)}};
+$("#imgIn").onchange=async e=>{const inp=e.target,f=inp.files&&inp.files[0];if(!f)return;
+  if(f.type&&!/^image\//.test(f.type)){inp.value="";toast("Scegli un file immagine");return}
+  toast("Preparo la foto…",1500);
+  try{setPendImg(await comprimi(f))}catch(er){toast("Immagine non allegata: "+er.message,4000)}
+  finally{inp.value=""}};
 $("#imgprevX").onclick=clearPendImg;
 $("#in").addEventListener("paste",async e=>{const f=[...(e.clipboardData?.files||[])].find(x=>/^image\//.test(x.type));if(!f)return;e.preventDefault();
   try{setPendImg(await comprimi(f))}catch(er){toast("Immagine non allegata: "+er.message,4000)}});
